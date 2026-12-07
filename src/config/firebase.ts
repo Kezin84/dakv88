@@ -1,7 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getDatabase } from 'firebase/database'
 import { getAuth } from 'firebase/auth'
-import { getStorage } from 'firebase/storage'
 import { getAnalytics, isSupported as isAnalyticsSupported, type Analytics } from 'firebase/analytics'
 
 export const FIREBASE_DATABASE_URL =
@@ -21,7 +20,6 @@ export const firebaseConfig = {
 export const firebaseApp = initializeApp(firebaseConfig)
 export const db = getDatabase(firebaseApp)
 export const auth = getAuth(firebaseApp)
-export const storage = getStorage(firebaseApp)
 
 export let analytics: Analytics | null = null
 

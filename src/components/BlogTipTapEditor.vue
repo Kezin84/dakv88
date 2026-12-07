@@ -157,7 +157,7 @@ async function onFileSelected(e: Event) {
       })
       .run()
   } catch (err: unknown) {
-    window.alert(`Upload ảnh thất bại: ${(err as Error)?.message || 'Kiểm tra Firebase Storage Rules.'}`)
+    window.alert(`Upload ảnh thất bại: ${(err as Error)?.message || 'Kiểm tra cấu hình Cloudinary trên Worker.'}`)
   } finally {
     uploadingImg.value = false
   }

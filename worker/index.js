@@ -29,6 +29,7 @@ import {
   PRICING_FAQS,
   INDUSTRIES_FAQS,
 } from '../src/utils/kiotvietCatalog.js'
+import { handleCloudinarySignRequest } from './cloudinarySign.js'
 
 const FIREBASE_RTDB_BASE =
   'https://dakv88-8fd48-default-rtdb.asia-southeast1.firebasedatabase.app'
@@ -852,6 +853,7 @@ export default {
 
     // Consolidate www. -> root HTTPS for custom domains (ignore localhost / workers.dev)
     if (
+      request.method === 'GET' &&
       url.hostname.startsWith('www.') &&
       !url.hostname.endsWith('.workers.dev') &&
       url.hostname !== 'localhost'
@@ -862,6 +864,11 @@ export default {
 
     const pathname = url.pathname.replace(/\/+$/, '') || '/'
     const forceRefresh = url.searchParams.has('refresh')
+
+    // Signed Cloudinary Upload API (/api/cloudinary-sign)
+    if (pathname === '/api/cloudinary-sign') {
+      return handleCloudinarySignRequest(request, env)
+    }
 
     // Permanent redirect /bang-gia -> /phi-dich-vu
     if (pathname === '/bang-gia') {

@@ -294,9 +294,9 @@ async function onCoverFileChange(e: Event) {
     if (!form.value.Featured_Alt && form.value.Title) {
       form.value.Featured_Alt = form.value.Title
     }
-    showToast('Đã tải ảnh đại diện chuẩn WebP lên Firebase Storage!')
+    showToast('Đã tải ảnh đại diện chuẩn WebP lên Cloudinary!')
   } catch (err: unknown) {
-    showToast(`Upload ảnh lỗi: ${(err as Error)?.message || 'Kiểm tra Storage Rules.'}`, 'error')
+    showToast(`Upload ảnh lỗi: ${(err as Error)?.message || 'Kiểm tra cấu hình Cloudinary trên Worker.'}`, 'error')
   } finally {
     uploadingCover.value = false
   }

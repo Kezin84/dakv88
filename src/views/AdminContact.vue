@@ -95,9 +95,9 @@ async function handleImageUpload(e: Event, fieldKey: string, onUrl: (url: string
   try {
     const url = await uploadSeoImage(file, 'contact')
     onUrl(url)
-    showToast('Đã tải ảnh WebP lên Firebase Storage!')
+    showToast('Đã tải ảnh WebP lên Cloudinary!')
   } catch (err: unknown) {
-    showToast(`Upload ảnh lỗi: ${(err as Error)?.message || 'Kiểm tra Storage Rules.'}`, 'error')
+    showToast(`Upload ảnh lỗi: ${(err as Error)?.message || 'Kiểm tra cấu hình Cloudinary trên Worker.'}`, 'error')
   } finally {
     uploadingField.value = ''
   }

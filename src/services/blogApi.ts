@@ -1,6 +1,5 @@
 import { ref as dbRef, get, set, remove } from 'firebase/database'
-import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { db, storage } from '@/config/firebase'
+import { db } from '@/config/firebase'
 import {
   normalizeBlogCategory,
   normalizeBlogPost,
@@ -289,18 +288,73 @@ async function compressImageToWebp(file: File, maxWidth = 1200, quality = 0.84):
   })
 }
 
+const CLOUDINARY_CLOUD_NAME = 'dsmtq5rbh'
+const CLOUDINARY_SIGN_ENDPOINT = '/api/cloudinary-sign'
+
+interface CloudinarySignResponse {
+  success?: boolean
+  cloudName?: string
+  apiKey?: string
+  timestamp?: number
+  signature?: string
+  folder?: string
+  message?: string
+}
+
+async function requestCloudinarySignature(folder: string): Promise<Required<Pick<CloudinarySignResponse, 'cloudName' | 'apiKey' | 'timestamp' | 'signature' | 'folder'>>> {
+  const res = await fetch(CLOUDINARY_SIGN_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder }),
+  })
+  const json = (await res.json().catch(() => ({}))) as CloudinarySignResponse
+  if (!res.ok || !json?.success || !json?.signature || !json?.apiKey || !json?.timestamp) {
+    throw new Error(json?.message || 'Không thể tạo chữ ký upload Cloudinary (/api/cloudinary-sign).')
+  }
+  return {
+    cloudName: json.cloudName || CLOUDINARY_CLOUD_NAME,
+    apiKey: json.apiKey,
+    timestamp: json.timestamp,
+    signature: json.signature,
+    folder: json.folder || folder,
+  }
+}
+
 export async function uploadSeoImage(
   file: File,
   folder: 'blog' | 'contact' | 'feed' = 'blog',
 ): Promise<string> {
   const compressed = await compressImageToWebp(file, folder === 'contact' ? 800 : 1200, 0.84)
-  const baseName = slugifyVi(file.name.replace(/\.[^.]+$/, '')) || 'image'
+  const baseName = slugifyVi(file.name.replace(/\.[^.]+$/, '')) || 'dakv88-image'
   const ext = compressed.type === 'image/webp' ? 'webp' : file.name.split('.').pop() || 'jpg'
-  const objectPath = `${folder}/${Date.now()}-${baseName}.${ext}`
-  const targetRef = storageRef(storage, objectPath)
-  await uploadBytes(targetRef, compressed, {
-    contentType: compressed.type || file.type || 'image/webp',
-    cacheControl: 'public, max-age=31536000, immutable',
+  const uploadFileName = `${baseName}.${ext}`
+  const targetFolder = `dakv88/${folder}`
+
+  const sign = await requestCloudinarySignature(targetFolder)
+  const cloudName = sign.cloudName || CLOUDINARY_CLOUD_NAME
+
+  const formData = new FormData()
+  formData.append('file', compressed, uploadFileName)
+  formData.append('api_key', sign.apiKey)
+  formData.append('timestamp', String(sign.timestamp))
+  formData.append('signature', sign.signature)
+  if (sign.folder) {
+    formData.append('folder', sign.folder)
+  }
+
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    method: 'POST',
+    body: formData,
   })
-  return getDownloadURL(targetRef)
+  const json = (await res.json().catch(() => ({}))) as {
+    secure_url?: string
+    url?: string
+    error?: { message?: string }
+  }
+
+  if (!res.ok || !(json?.secure_url || json?.url)) {
+    throw new Error(json?.error?.message || 'Upload ảnh lên Cloudinary thất bại.')
+  }
+
+  return String(json.secure_url || json.url)
 }

@@ -110,9 +110,9 @@ async function onFilesSelected(e: Event) {
       const url = await uploadSeoImage(file, 'feed')
       form.value.Images.push(url)
     }
-    showToast(`Đã tải lên ${files.length} ảnh WebP thành công!`)
+    showToast(`Đã tải lên ${files.length} ảnh WebP lên Cloudinary thành công!`)
   } catch (err: unknown) {
-    showToast(`Tải ảnh thất bại: ${(err as Error)?.message || 'Kiểm tra Storage Rules.'}`, 'error')
+    showToast(`Tải ảnh thất bại: ${(err as Error)?.message || 'Kiểm tra cấu hình Cloudinary trên Worker.'}`, 'error')
   } finally {
     uploading.value = false
   }
