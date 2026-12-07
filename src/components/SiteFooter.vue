@@ -1,24 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { useSiteContact } from '@/services/siteConfig'
 
-const trialLink = "https://www.kiotviet.vn/?refcode=3670";
-
-const socialLinks = ref([
-  { name: 'Zalo', info: '0933.511.334', id: 'zalo', extraRound: true, link: 'https://zalo.me/0933511334' },
-  { name: 'Facebook', info: 'Dinh Anh Kiot V', id: 'facebook', extraRound: true, link: 'https://www.facebook.com/dinhanhkiotviet8888/' },
-  { name: 'Telegram', info: '@dakv88', id: 'telegram', extraRound: true, link: 'https://t.me/dakv88' },
-  { name: 'Instagram', info: '@dakv88', id: 'instagram', link: 'https://instagram.com/dakv88' },
-  { name: 'Threads', info: '@dakv88', id: 'threads', link: 'https://www.threads.net/@dakv88' },
-  { name: 'X', info: '@dakv88', id: 'x', link: 'https://x.com/dakv88' },
-  { name: 'Signal', info: '@dakv.88', id: 'signal', link: 'https://signal.me/#p/+84933511334' },
-  { name: 'TikTok', info: '@dakv88', id: 'tiktok', link: 'https://www.tiktok.com/@dakv88' },
-  { name: 'WeChat', info: '@dinhanh_kiotviet8888', id: 'wechat' },
-  { name: 'LINE', info: '@dinhanh_kiotviet8888', id: 'line', link: 'https://line.me/R/ti/p/~dinhanh_kiotviet8888' },
-  { name: 'KakaoTalk', info: '@dakv88', id: 'kakaotalk' },
-  { name: 'WhatsApp', info: '0933.511.334', id: 'whatsapp', link: 'https://wa.me/84933511334' },
-  { name: 'Viber', info: '0933.511.334', id: 'viber', link: 'viber://add?number=84933511334' },
-  { name: 'Lotus', info: '@dakv88', id: 'lotus' },
-]);
+const { siteContact, activeSocialLinks } = useSiteContact()
 </script>
 
 <template>
@@ -31,39 +14,68 @@ const socialLinks = ref([
           <!-- Profile Card -->
           <div class="footer-profile-card">
             <div class="footer-logo">
-              <img src="/logo-dakv88.png" alt="DAKV88" class="footer-logo-dakv" />
-              <img src="/logo-kiotviet.png" alt="KiotViet" class="footer-logo-kv" />
+              <img :src="siteContact.logoPrimary" :alt="siteContact.brandName" class="footer-logo-dakv" />
+              <img :src="siteContact.logoSecondary" alt="KiotViet" class="footer-logo-kv" />
             </div>
-            <h4 class="footer-name">Nguyễn Võ Đình Anh (DAKV88)</h4>
-            <p class="footer-title">Chuyên viên kinh doanh CTCP KIOTVIET</p>
+            <h4 class="footer-name">{{ siteContact.fullName }} ({{ siteContact.brandName }})</h4>
+            <p class="footer-title">Chuyên viên kinh doanh {{ siteContact.companyName }}</p>
           </div>
 
           <div class="footer-contact">
             <div class="contact-item">
               <i class="fas fa-map-marker-alt"></i>
-              <span><strong>Địa chỉ:</strong> Tòa nhà WASECO, số 10 Phổ Quang, phường 2, quận Tân Bình, TP.Hồ Chí Minh</span>
+              <span><strong>Địa chỉ:</strong> {{ siteContact.address }}</span>
             </div>
             
             <div class="contact-item">
               <i class="fas fa-envelope"></i>
-              <span><strong>Email:</strong> <a href="mailto:anh.nvd@gmail.com">anh.nvd@gmail.com</a></span>
+              <span><strong>Email:</strong> <a :href="`mailto:${siteContact.email}`">{{ siteContact.email }}</a></span>
             </div>
             
             <div class="contact-item">
               <i class="fas fa-phone-alt"></i>
-              <span><strong>SĐT:</strong> <a href="tel:0933511334">0933.511.334</a></span>
+              <span><strong>SĐT:</strong> <a :href="`tel:${siteContact.phoneRaw}`">{{ siteContact.phoneDisplay }}</a></span>
             </div>
             
             <div class="contact-item">
               <i class="far fa-clock"></i>
-              <span><strong>Thời gian làm việc:</strong> 24/24</span>
+              <span><strong>Thời gian làm việc:</strong> {{ siteContact.workHours }}</span>
             </div>
             
             <div class="contact-item">
               <i class="fas fa-globe"></i>
-              <span><strong>Hỗ trợ:</strong> Tư vấn lắp đặt toàn quốc - nước ngoài</span>
+              <span><strong>Hỗ trợ:</strong> {{ siteContact.supportScope }}</span>
             </div>
 
+            <div class="contact-item">
+              <i class="fas fa-newspaper"></i>
+              <span>
+                <strong>Liên kết nhanh:</strong>
+                <RouterLink to="/nganh-hang" style="text-decoration: underline; margin-left: 6px;">
+                  Ngành hàng
+                </RouterLink>
+                ·
+                <RouterLink to="/phi-dich-vu" style="text-decoration: underline;">
+                  Phí dịch vụ
+                </RouterLink>
+                ·
+                <RouterLink to="/bang-tin" style="text-decoration: underline;">
+                  Bảng tin
+                </RouterLink>
+                ·
+                <RouterLink to="/blog" style="text-decoration: underline;">
+                  Blog
+                </RouterLink>
+                ·
+                <RouterLink to="/bao-hanh" style="text-decoration: underline;">
+                  Bảo hành
+                </RouterLink>
+                ·
+                <RouterLink to="/lien-he" style="text-decoration: underline;">
+                  Liên hệ
+                </RouterLink>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -71,13 +83,14 @@ const socialLinks = ref([
         <div class="footer-right-col">
           <div class="footer-map">
             <iframe 
-              src="https://maps.google.com/maps?q=WASECO%20Building,%2010%20Ph%E1%BB%95%20Quang,%20T%C3%A2n%20B%C3%ACnh,%20TP.HCM&t=&z=16&ie=UTF8&iwloc=&output=embed"
+              :src="siteContact.mapEmbedUrl"
               width="100%" 
               height="100%" 
               style="border:0; border-radius: 12px;" 
-              allowfullscreen="" 
+              allowfullscreen
               loading="lazy" 
               referrerpolicy="no-referrer-when-downgrade"
+              title="Bản đồ địa chỉ văn phòng KiotViet"
             ></iframe>
           </div>
 
@@ -85,14 +98,15 @@ const socialLinks = ref([
             <p>Kết nối với chúng tôi:</p>
             <div class="mini-social-row">
               <a 
-                v-for="social in socialLinks" 
+                v-for="social in activeSocialLinks" 
                 :key="social.id" 
-                :href="social.link || '#'" 
-                :target="social.link ? '_blank' : ''"
+                :href="social.link || '#lien-he'" 
+                :target="social.link ? '_blank' : undefined"
+                :rel="social.link ? 'noopener noreferrer' : undefined"
                 :title="social.name"
                 class="mini-social-icon"
               >
-                <img :src="`/social/${social.id}-icon.png`" :alt="social.name" :class="{'extra-round': social.extraRound}" />
+                <img :src="social.iconUrl || `/social/${social.id}-icon.png`" :alt="social.name" :class="{'extra-round': social.extraRound}" loading="lazy" />
               </a>
             </div>
           </div>
@@ -103,8 +117,8 @@ const socialLinks = ref([
     <!-- Footer bottom -->
     <div class="footer-bottom">
       <div class="container footer-bottom-content">
-        <p class="copyright">© 2026 Nguyễn Võ Đình Anh - Chuyên viên kinh doanh KiotViet</p>
-        <p class="disclaimer">Sự thành công của bạn là mục tiêu của tôi.</p>
+        <p class="copyright">{{ siteContact.copyrightText }}</p>
+        <p class="disclaimer">{{ siteContact.disclaimerText }}</p>
       </div>
     </div>
   </footer>

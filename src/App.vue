@@ -1,31 +1,19 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { Analytics } from '@vercel/analytics/vue';
-import AOS from 'aos';
-import SiteHeader from './components/SiteHeader.vue';
-import MainSections from './components/MainSections.vue';
-import SiteFooter from './components/SiteFooter.vue';
-import FloatingActions from './components/FloatingActions.vue';
+import { onMounted } from 'vue'
+import AOS from 'aos'
+import { initSiteContactSubscription } from '@/services/siteConfig'
 
 onMounted(() => {
+  initSiteContactSubscription()
   AOS.init({
-    duration: 800,
+    duration: 750,
     easing: 'ease-out-cubic',
-    once: false,
-    mirror: true,
-    offset: 50,
-  });
-});
+    once: true,
+    offset: 40,
+  })
+})
 </script>
 
 <template>
-  <SiteHeader />
-  <MainSections />
-  <SiteFooter />
-  <FloatingActions />
-  <Analytics />
+  <RouterView />
 </template>
-
-<style>
-/* Global resets if needed */
-</style>

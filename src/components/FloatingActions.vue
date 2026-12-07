@@ -1,17 +1,26 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useSiteContact } from '@/services/siteConfig'
 
-const showScrollTop = ref(false);
+const route = useRoute()
+const router = useRouter()
+const { siteContact } = useSiteContact()
+const showScrollTop = ref(false)
 
-const scrollToKetNoi = () => {
-  const el = document.getElementById('lien-he');
-  if (el) {
-    const headerOffset = 100;
-    const elementPosition = el.getBoundingClientRect().top;
-    const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-    window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+const scrollToKetNoi = async () => {
+  if (route.path === '/' || route.path === '/lien-he') {
+    const el = document.getElementById('lien-he')
+    if (el) {
+      const headerOffset = 100
+      const elementPosition = el.getBoundingClientRect().top
+      const offsetPosition = elementPosition + window.pageYOffset - headerOffset
+      window.scrollTo({ top: offsetPosition, behavior: 'smooth' })
+      return
+    }
   }
-};
+  await router.push('/lien-he')
+}
 
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -56,7 +65,7 @@ onUnmounted(() => {
     <div class="fab-wrapper">
       <span class="pulse-ring pulse-call"></span>
       <span class="pulse-ring pulse-call ring-2"></span>
-      <a class="fab fab-call" href="tel:0933511334" title="Gọi ngay: 0933511334">
+      <a class="fab fab-call" :href="`tel:${siteContact.phoneRaw}`" :title="`Gọi ngay: ${siteContact.phoneDisplay}`">
         <img src="https://i.ibb.co/MD7Vps5W/icon-1968244-640.webp" alt="Gọi điện" class="fab-img" />
       </a>
     </div>

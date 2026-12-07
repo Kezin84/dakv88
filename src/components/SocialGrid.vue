@@ -1,47 +1,32 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref } from 'vue'
+import { useSiteContact, type SocialLinkItem } from '@/services/siteConfig'
 
-const socialLinks = ref([
-  { name: 'Zalo', info: '0933.511.334', id: 'zalo', color: '#0068FF', extraRound: true, link: 'https://zalo.me/0933511334' },
-  { name: 'Facebook', info: 'Dinh Anh Kiot V', id: 'facebook', color: '#1877F2', extraRound: true, link: 'https://www.facebook.com/dinhanhkiotviet8888/' },
-  { name: 'Telegram', info: '@dakv88', id: 'telegram', color: '#0088cc', extraRound: true, link: 'https://t.me/dakv88' },
-  { name: 'Instagram', info: '@dakv88', id: 'instagram', color: '#E1306C', link: 'https://instagram.com/dakv88' },
-  { name: 'Threads', info: '@dakv88', id: 'threads', color: '#000000', link: 'https://www.threads.net/@dakv88' },
-  { name: 'X', info: '@dakv88', id: 'x', color: '#000000', link: 'https://x.com/dakv88' },
-  { name: 'Signal', info: '@dakv.88', id: 'signal', color: '#3A76F0', link: 'https://signal.me/#p/+84933511334' },
-  { name: 'TikTok', info: '@dakv88', id: 'tiktok', color: '#010101', link: 'https://www.tiktok.com/@dakv88' },
-  { name: 'WeChat', info: '@dinhanh_kiotviet8888', id: 'wechat', color: '#07C160' },
-  { name: 'LINE', info: '@dinhanh_kiotviet8888', id: 'line', color: '#00C300', link: 'https://line.me/R/ti/p/~dinhanh_kiotviet8888' },
-  { name: 'KakaoTalk', info: '@dakv88', id: 'kakaotalk', color: '#FEE500' },
-  { name: 'WhatsApp', info: '0933.511.334', id: 'whatsapp', color: '#25D366', link: 'https://wa.me/84933511334' },
-  { name: 'Viber', info: '0933.511.334', id: 'viber', color: '#7360F2', link: 'viber://add?number=84933511334' },
-  { name: 'Lotus', info: '@dakv88', id: 'lotus', color: '#00A65A' },
-]);
-
-const selectedSocial = ref<any>(null);
-const copyStatus = ref('Copy');
+const { activeSocialLinks } = useSiteContact()
+const selectedSocial = ref<SocialLinkItem | null>(null)
+const copyStatus = ref('Copy')
 
 const copyInfo = async (text: string) => {
   try {
-    await navigator.clipboard.writeText(text);
-    copyStatus.value = 'Đã copy!';
+    await navigator.clipboard.writeText(text)
+    copyStatus.value = 'Đã copy!'
     setTimeout(() => {
-      copyStatus.value = 'Copy';
-    }, 2000);
+      copyStatus.value = 'Copy'
+    }, 2000)
   } catch (err) {
-    console.error('Failed to copy', err);
+    console.error('Failed to copy', err)
   }
-};
+}
 
-const openModal = (social: any) => {
-  selectedSocial.value = social;
-  document.body.style.overflow = 'hidden'; // prevent scrolling on background
-};
+const openModal = (social: SocialLinkItem) => {
+  selectedSocial.value = social
+  document.body.style.overflow = 'hidden'
+}
 
 const closeModal = () => {
-  selectedSocial.value = null;
-  document.body.style.overflow = 'auto';
-};
+  selectedSocial.value = null
+  document.body.style.overflow = 'auto'
+}
 </script>
 
 <template>
@@ -51,13 +36,13 @@ const closeModal = () => {
       <p class="section-subtitle">Sẵn sàng hỗ trợ và đồng hành cùng sự phát triển của bạn 24/7</p>
       <div class="social-grid">
         <button 
-          v-for="social in socialLinks" 
+          v-for="social in activeSocialLinks" 
           :key="social.id" 
           :class="['social-item', { 'extra-round': social.extraRound }]"
           @click="openModal(social)"
           :title="social.name"
         >
-          <img :src="`/social/${social.id}-icon.png`" :alt="social.name" class="social-icon-img" />
+          <img :src="social.iconUrl || `/social/${social.id}-icon.png`" :alt="social.name" class="social-icon-img" loading="lazy" />
         </button>
       </div>
     </div>
@@ -70,7 +55,7 @@ const closeModal = () => {
           
           <div class="modal-header">
             <div class="modal-icon-wrapper">
-              <img :src="`/social/${selectedSocial.id}-icon.png`" :alt="selectedSocial.name" class="modal-icon" />
+              <img :src="selectedSocial.iconUrl || `/social/${selectedSocial.id}-icon.png`" :alt="selectedSocial.name" class="modal-icon" />
             </div>
             <h4 :style="{ color: selectedSocial.color }">{{ selectedSocial.name }}</h4>
           </div>
@@ -110,8 +95,8 @@ const closeModal = () => {
               </button>
             </div>
             
-            <div class="qr-container">
-              <img :src="`/social/${selectedSocial.id}-qr.png`" alt="QR Code" class="qr-image" />
+            <div v-if="selectedSocial.qrUrl" class="qr-container">
+              <img :src="selectedSocial.qrUrl" :alt="`Mã QR ${selectedSocial.name}`" class="qr-image" />
             </div>
             
             <p class="scan-hint">Quét mã QR để kết nối ngay</p>

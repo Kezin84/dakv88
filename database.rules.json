@@ -1,0 +1,25 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "site_contact": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "blog_posts": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": ["ID", "Slug", "Status", "Category_Slug", "Pinned", "Sort_order"]
+    },
+    "blog_categories": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": ["ID", "Slug", "Order"]
+    },
+    "feed_posts": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": ["ID", "Pinned", "Sort_order", "Created_at", "Post_type"]
+    }
+  }
+}

@@ -1,0 +1,306 @@
+import { ref as dbRef, get, set, remove } from 'firebase/database'
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { db, storage } from '@/config/firebase'
+import {
+  normalizeBlogCategory,
+  normalizeBlogPost,
+  compareBlogPosts,
+  analyzePostSeo,
+  sanitizeBlogHtml,
+  slugifyVi,
+  parseTags,
+} from '@/utils/blogSeo.js'
+import { DEFAULT_SITE_CONTACT } from '@/utils/siteDefaults.js'
+
+let rowSeq = 0
+export function createRowKey(): string {
+  rowSeq = (rowSeq + 1) % 1000000
+  const ts = String(Date.now()).padStart(13, '0')
+  const seq = String(rowSeq).padStart(6, '0')
+  const rand = Math.random().toString(36).slice(2, 6).padEnd(4, 'x')
+  return `r_${ts}_${seq}_${rand}`
+}
+
+export interface BlogFaqItem {
+  q: string
+  a: string
+}
+
+export interface BlogReferenceItem {
+  label: string
+  url: string
+}
+
+export interface BlogCategoryRecord {
+  _key: string
+  ID: string
+  Name: string
+  Slug: string
+  Description: string
+  Order: number
+  Updated_at: number
+}
+
+export interface BlogPostRecord {
+  _key: string
+  ID: string
+  Title: string
+  Slug: string
+  Category_ID: string
+  Category_Name: string
+  Category_Slug: string
+  Tags: string
+  tagsList: string[]
+  Excerpt: string
+  Content_HTML: string
+  Featured_Image: string
+  Featured_Alt: string
+  Status: 'published' | 'draft' | 'hidden'
+  Author: string
+  Author_Role: string
+  Author_Bio: string
+  Author_Avatar: string
+  FAQ_Items: BlogFaqItem[]
+  References: string
+  referencesList: BlogReferenceItem[]
+  Focus_Keyword: string
+  SEO_Title: string
+  SEO_Description: string
+  Canonical_URL: string
+  Robots: string
+  TOC_Enabled: boolean
+  TOC_Max_Level: number
+  TOC_Default_Open: boolean
+  TOC_Title: string
+  Pinned: boolean
+  Sort_order: number
+  SEO_Score: number
+  Created_at: number
+  Updated_at: number
+  Published_at: number
+}
+
+export const DEFAULT_BLOG_CATEGORIES: Omit<BlogCategoryRecord, '_key' | 'Updated_at'>[] = [
+  {
+    ID: 'CAT-KIOTVIET',
+    Name: 'Hướng dẫn KiotViet',
+    Slug: 'huong-dan-kiotviet',
+    Description:
+      'Hướng dẫn sử dụng phần mềm quản lý bán hàng KiotViet từ A–Z cho chủ shop mới: thiết lập kho, bán hàng POS, báo cáo và mẹo vận hành hiệu quả.',
+    Order: 1,
+  },
+  {
+    ID: 'CAT-BANGGIA',
+    Name: 'Bảng giá & Khuyến mãi',
+    Slug: 'bang-gia-khuyen-mai',
+    Description:
+      'Cập nhật bảng giá các gói phần mềm KiotViet, chương trình dùng thử miễn phí, ưu đãi tặng Chữ ký số và Hóa đơn điện tử mới nhất từ DAKV88.',
+    Order: 2,
+  },
+  {
+    ID: 'CAT-THUEHDDT',
+    Name: 'Thuế & Hóa đơn điện tử',
+    Slug: 'thue-hoa-don-dien-tu',
+    Description:
+      'Kiến thức về hóa đơn điện tử từ máy tính tiền, chữ ký số, sổ sách kế toán và tuân thủ thuế dành cho hộ kinh doanh và doanh nghiệp bán lẻ.',
+    Order: 3,
+  },
+  {
+    ID: 'CAT-KINHDOANH',
+    Name: 'Kinh nghiệm kinh doanh',
+    Slug: 'kinh-nghiem-kinh-doanh',
+    Description:
+      'Kinh nghiệm quản lý cửa hàng bán lẻ, quán ăn F&B, spa, khách sạn và đồng bộ bán hàng đa kênh Shopee, TikTok Shop, Lazada, Facebook, Zalo.',
+    Order: 4,
+  },
+]
+
+export async function fetchBlogCategories(): Promise<BlogCategoryRecord[]> {
+  const snap = await get(dbRef(db, 'blog_categories'))
+  const raw = snap.val()
+  if (!raw || typeof raw !== 'object') return []
+  return Object.entries(raw)
+    .map(([key, val]) => normalizeBlogCategory({ ...(val as Record<string, unknown>), _key: key }) as BlogCategoryRecord)
+    .filter((c) => c.ID || c.Name)
+    .sort((a, b) => (a.Order || 999) - (b.Order || 999) || a.Name.localeCompare(b.Name, 'vi'))
+}
+
+export async function saveBlogCategory(
+  input: Partial<BlogCategoryRecord>,
+  existingKey = '',
+): Promise<BlogCategoryRecord> {
+  const now = Date.now()
+  const name = String(input.Name || '').trim()
+  if (!name) throw new Error('Vui lòng nhập tên chuyên mục.')
+  const slug = slugifyVi(input.Slug || name)
+  if (!slug) throw new Error('Không thể tạo slug hợp lệ cho chuyên mục.')
+  const id = String(input.ID || '').trim() || `CAT-${slug.replace(/-/g, '').slice(0, 12).toUpperCase()}`
+  const key = existingKey || createRowKey()
+
+  const record = {
+    ID: id,
+    Name: name,
+    Slug: slug,
+    Description: String(input.Description || '').trim(),
+    Order: Number.isFinite(Number(input.Order)) ? Number(input.Order) : 0,
+    Updated_at: now,
+  }
+  await set(dbRef(db, `blog_categories/${key}`), record)
+  return { ...record, _key: key }
+}
+
+export async function deleteBlogCategory(rowKey: string): Promise<void> {
+  if (!rowKey) return
+  await remove(dbRef(db, `blog_categories/${rowKey}`))
+}
+
+export async function seedDefaultBlogCategories(): Promise<BlogCategoryRecord[]> {
+  const existing = await fetchBlogCategories()
+  if (existing.length > 0) return existing
+  const created: BlogCategoryRecord[] = []
+  for (const cat of DEFAULT_BLOG_CATEGORIES) {
+    const saved = await saveBlogCategory(cat)
+    created.push(saved)
+  }
+  return created
+}
+
+export async function fetchBlogPosts(siteContact = DEFAULT_SITE_CONTACT): Promise<BlogPostRecord[]> {
+  const snap = await get(dbRef(db, 'blog_posts'))
+  const raw = snap.val()
+  if (!raw || typeof raw !== 'object') return []
+  return Object.entries(raw)
+    .map(([key, val]) => normalizeBlogPost({ ...(val as Record<string, unknown>), _key: key }, siteContact) as BlogPostRecord)
+    .filter((p) => p.ID || p.Title)
+    .sort(compareBlogPosts)
+}
+
+export async function saveBlogPost(
+  input: Partial<BlogPostRecord>,
+  existingKey = '',
+  siteOrigin = '',
+): Promise<BlogPostRecord> {
+  const now = Date.now()
+  const title = String(input.Title || '').trim()
+  if (!title) throw new Error('Vui lòng nhập tiêu đề bài viết (H1).')
+
+  const slug = slugifyVi(input.Slug || title)
+  if (!slug) throw new Error('Vui lòng nhập đường dẫn URL (Slug) hợp lệ.')
+
+  const cleanHtml = sanitizeBlogHtml(String(input.Content_HTML || ''))
+  const id = String(input.ID || '').trim() || `POST-${Date.now().toString(36).toUpperCase()}`
+  const key = existingKey || createRowKey()
+  const createdAt = Number(input.Created_at || 0) || now
+  const status = input.Status === 'published' || input.Status === 'hidden' ? input.Status : 'draft'
+  const publishedAt =
+    status === 'published' ? Number(input.Published_at || 0) || now : Number(input.Published_at || 0) || 0
+
+  const normalized = normalizeBlogPost({
+    ...input,
+    ID: id,
+    Title: title,
+    Slug: slug,
+    Content_HTML: cleanHtml,
+    Tags: parseTags(input.Tags).join(', '),
+    Status: status,
+    Created_at: createdAt,
+    Updated_at: now,
+    Published_at: publishedAt,
+  })
+
+  const seoReport = analyzePostSeo(normalized, siteOrigin)
+  const recordToWrite = {
+    ID: normalized.ID,
+    Title: normalized.Title,
+    Slug: normalized.Slug,
+    Category_ID: normalized.Category_ID,
+    Category_Name: normalized.Category_Name,
+    Category_Slug: normalized.Category_Slug,
+    Tags: normalized.Tags,
+    Excerpt: normalized.Excerpt,
+    Content_HTML: normalized.Content_HTML,
+    Featured_Image: normalized.Featured_Image,
+    Featured_Alt: normalized.Featured_Alt,
+    Status: normalized.Status,
+    Author: normalized.Author,
+    Author_Role: normalized.Author_Role,
+    Author_Bio: normalized.Author_Bio,
+    Author_Avatar: normalized.Author_Avatar,
+    FAQ_Items: normalized.FAQ_Items,
+    References: normalized.References,
+    Focus_Keyword: normalized.Focus_Keyword,
+    SEO_Title: normalized.SEO_Title,
+    SEO_Description: normalized.SEO_Description,
+    Canonical_URL: normalized.Canonical_URL,
+    Robots: normalized.Robots,
+    TOC_Enabled: normalized.TOC_Enabled,
+    TOC_Max_Level: normalized.TOC_Max_Level,
+    TOC_Default_Open: normalized.TOC_Default_Open,
+    TOC_Title: normalized.TOC_Title,
+    Pinned: normalized.Pinned,
+    Sort_order: normalized.Sort_order,
+    SEO_Score: seoReport.score,
+    Created_at: createdAt,
+    Updated_at: now,
+    Published_at: publishedAt,
+  }
+
+  await set(dbRef(db, `blog_posts/${key}`), recordToWrite)
+  return normalizeBlogPost({ ...recordToWrite, _key: key }) as BlogPostRecord
+}
+
+export async function deleteBlogPost(rowKey: string): Promise<void> {
+  if (!rowKey) return
+  await remove(dbRef(db, `blog_posts/${rowKey}`))
+}
+
+async function compressImageToWebp(file: File, maxWidth = 1200, quality = 0.84): Promise<Blob> {
+  if (typeof window === 'undefined' || !file.type.startsWith('image/')) return file
+  return new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1
+      const w = Math.max(1, Math.round(img.width * scale))
+      const h = Math.max(1, Math.round(img.height * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        resolve(file)
+        return
+      }
+      ctx.drawImage(img, 0, 0, w, h)
+      canvas.toBlob(
+        (blob) => {
+          resolve(blob || file)
+        },
+        'image/webp',
+        quality,
+      )
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(file)
+    }
+    img.src = url
+  })
+}
+
+export async function uploadSeoImage(
+  file: File,
+  folder: 'blog' | 'contact' | 'feed' = 'blog',
+): Promise<string> {
+  const compressed = await compressImageToWebp(file, folder === 'contact' ? 800 : 1200, 0.84)
+  const baseName = slugifyVi(file.name.replace(/\.[^.]+$/, '')) || 'image'
+  const ext = compressed.type === 'image/webp' ? 'webp' : file.name.split('.').pop() || 'jpg'
+  const objectPath = `${folder}/${Date.now()}-${baseName}.${ext}`
+  const targetRef = storageRef(storage, objectPath)
+  await uploadBytes(targetRef, compressed, {
+    contentType: compressed.type || file.type || 'image/webp',
+    cacheControl: 'public, max-age=31536000, immutable',
+  })
+  return getDownloadURL(targetRef)
+}

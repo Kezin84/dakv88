@@ -1,0 +1,35 @@
+{
+  "name": "dakv88",
+  "main": "./worker/index.js",
+  "compatibility_date": "2025-11-01",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/",
+      "/nganh-hang",
+      "/phi-dich-vu",
+      "/bang-gia",
+      "/bao-hanh",
+      "/lien-he",
+      "/bang-tin",
+      "/bang-tin/*",
+      "/blog",
+      "/blog/*",
+      "/login",
+      "/admin",
+      "/admin/*",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/sitemap_index.xml",
+      "/page-sitemap.xml",
+      "/category-sitemap.xml",
+      "/post-sitemap.xml",
+      "/feed-sitemap.xml",
+      "/llms.txt",
+      "/llms-full.txt"
+    ]
+  }
+}

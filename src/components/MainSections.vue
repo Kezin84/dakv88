@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import SocialGrid from './SocialGrid.vue';
-import CommunitySection from './CommunitySection.vue';
-import TestimonialSection from './TestimonialSection.vue';
+import { computed } from 'vue'
+import SocialGrid from './SocialGrid.vue'
+import CommunitySection from './CommunitySection.vue'
+import TestimonialSection from './TestimonialSection.vue'
+import LatestBlogSection from './LatestBlogSection.vue'
+import { useSiteContact } from '@/services/siteConfig'
 
-const sections = [
+const { siteContact } = useSiteContact()
+
+const sections = computed(() => [
   {
     id: 1,
     isHero: true,
-    title: 'Nguyễn Võ Đình Anh',
-    subtitle: 'Chuyên viên kinh doanh phần mềm KiotViet',
+    title: siteContact.value.fullName,
+    subtitle: siteContact.value.roleTitle,
     content: [
       'Phần mềm sử dụng cho quy mô nhỏ & lớn ở đa dạng các ngành hàng (trong nước và ngoài nước):',
       '<i class="fas fa-check-circle check-icon"></i> <strong>Bán buôn, Bán lẻ</strong>',
@@ -78,28 +83,25 @@ const sections = [
       { text: 'ĐĂNG KÝ NGAY 8K /NGÀY', type: 'danger', action: 'scroll' }
     ]
   }
-];
-
-const trialLink = "https://www.kiotviet.vn/?refcode=13563";
+])
 
 const handleCtaClick = (action: string) => {
   if (action === 'link') {
-    window.open(trialLink, '_blank');
+    window.open(siteContact.value.trialLink, '_blank', 'noopener,noreferrer')
   } else if (action === 'scroll') {
-    const el = document.getElementById('lien-he');
+    const el = document.getElementById('lien-he')
     if (el) {
-      // Using scrollTo with exact calculation to bypass AOS/Transform bugs
-      const headerOffset = 100; 
-      const elementPosition = el.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-  
+      const headerOffset = 100
+      const elementPosition = el.getBoundingClientRect().top
+      const offsetPosition = elementPosition + window.pageYOffset - headerOffset
+
       window.scrollTo({
-           top: offsetPosition,
-           behavior: "smooth"
-      });
+        top: offsetPosition,
+        behavior: 'smooth',
+      })
     }
   }
-};
+}
 </script>
 
 <template>
@@ -112,13 +114,15 @@ const handleCtaClick = (action: string) => {
       <div :class="['container feature-layout', { 'reverse-layout': index % 2 !== 0 }]">
         <!-- TEXT COLUMN -->
         <div :class="sec.isHero ? 'hero-text-content' : 'text-content'">
-          <h2 class="sec-title" data-aos="fade-up">{{ sec.title }}</h2>
-          <h3 class="sec-subtitle" v-if="sec.subtitle" data-aos="fade-up" data-aos-delay="100">{{ sec.subtitle }}</h3>
+          <h1 v-if="sec.isHero" class="sec-title" data-aos="fade-up">{{ sec.title }}</h1>
+          <h2 v-else class="sec-title" data-aos="fade-up">{{ sec.title }}</h2>
+          <h2 v-if="sec.isHero && sec.subtitle" class="sec-subtitle" data-aos="fade-up" data-aos-delay="100">{{ sec.subtitle }}</h2>
+          <h3 v-else-if="sec.subtitle" class="sec-subtitle" data-aos="fade-up" data-aos-delay="100">{{ sec.subtitle }}</h3>
           
           <!-- MOBILE IMAGE (Hidden on Desktop) -->
           <div class="image-content mobile-image" data-aos="fade-up" data-aos-delay="150">
             <div class="img-wrapper">
-              <img :src="`/sections/sec-${sec.id}.jpg`" :alt="sec.title" :class="['feature-image', { 'hero-image': sec.isHero }]" loading="lazy" />
+              <img :src="`/sections/sec-${sec.id}.jpg`" :alt="sec.title" :class="['feature-image', { 'hero-image': sec.isHero }]" :loading="sec.isHero ? 'eager' : 'lazy'" />
             </div>
           </div>
           
@@ -158,7 +162,7 @@ const handleCtaClick = (action: string) => {
         <!-- DESKTOP IMAGE COLUMN (Hidden on Mobile) -->
         <div class="image-content desktop-image" data-aos="fade-up" data-aos-delay="200">
           <div class="img-wrapper">
-            <img :src="`/sections/sec-${sec.id}.jpg`" :alt="sec.title" :class="['feature-image', { 'hero-image': sec.isHero }]" loading="lazy" />
+            <img :src="`/sections/sec-${sec.id}.jpg`" :alt="sec.title" :class="['feature-image', { 'hero-image': sec.isHero }]" :loading="sec.isHero ? 'eager' : 'lazy'" />
           </div>
         </div>
       </div>
@@ -179,6 +183,9 @@ const handleCtaClick = (action: string) => {
         </div>
       </div>
     </section>
+
+    <!-- LATEST BLOG SECTION (SEO SILO BRIDGE) -->
+    <LatestBlogSection />
 
     <!-- SOCIAL GRID SECTION -->
     <section class="feature-section bottom-section">

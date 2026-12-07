@@ -1,46 +1,24 @@
 <script setup lang="ts">
-const communities = [
-  {
-    title: 'Chia sẻ kiến thức kinh doanh',
-    desc: 'Cộng đồng giao lưu, học hỏi',
-    url: 'https://www.facebook.com/groups/176698276219215',
-    id: 'share'
-  },
-  {
-    title: 'Review & Chuyển nhượng',
-    desc: 'Trao đổi phần mềm KiotViet',
-    url: 'https://www.facebook.com/groups/417686529506552',
-    id: 'review'
-  },
-  {
-    title: 'Fanpage KiotViet',
-    desc: 'Cập nhật tin tức mới nhất',
-    url: 'https://www.facebook.com/profile.php?id=61593199430200',
-    id: 'fanpage'
-  },
-  {
-    title: 'Tư Vấn Lắp Đặt Phần Mềm KiotViet',
-    desc: 'Kênh Telegram hỗ trợ trực tiếp',
-    url: 'https://demo.nguyentrungba.com/phan-mem-ban-hang-kiotviet',
-    id: 'telegram'
-  }
-];
+import { useSiteContact } from '@/services/siteConfig'
+
+const { siteContact, activeCommunities } = useSiteContact()
 </script>
 
 <template>
   <section class="community-section">
     <div class="container">
-      <h3 class="section-title">Cộng đồng của DAKV88</h3>
+      <h3 class="section-title">Cộng đồng của {{ siteContact.brandName }}</h3>
       <div class="community-list">
         <a 
-          v-for="comm in communities" 
-          :key="comm.title" 
+          v-for="comm in activeCommunities" 
+          :key="comm.id || comm.title" 
           :href="comm.url" 
           target="_blank"
+          rel="noopener noreferrer"
           class="community-card"
         >
           <div class="card-cover">
-            <img :src="`/community/${comm.id}.jpg`" :alt="comm.title" />
+            <img :src="comm.imageUrl || `/community/${comm.id}.jpg`" :alt="comm.title" loading="lazy" />
           </div>
           <div class="card-body">
             <div class="content">

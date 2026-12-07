@@ -17,9 +17,21 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-link": "^3.35.2",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-table-cell": "^3.35.2",
+    "@tiptap/extension-table-header": "^3.35.2",
+    "@tiptap/extension-table-row": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-underline": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/vue-3": "^3.35.2",
     "@types/aos": "^3.0.8",
-    "@vercel/analytics": "^2.0.1",
     "aos": "^2.3.4",
+    "firebase": "^13.4.0",
     "sharp": "^0.35.3",
     "vue": "^3.5.40",
     "vue-router": "^5.2.0"
