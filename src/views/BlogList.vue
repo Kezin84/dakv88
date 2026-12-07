@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watchEffect } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import SiteHeader from '@/components/SiteHeader.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
@@ -26,12 +26,16 @@ import { applyPageSeo } from '@/utils/headSeo'
 const route = useRoute()
 const { siteContact } = useSiteContact()
 
+const BLOG_PAGE_SIZE = 6
 const initialCats = getCachedBlogCategories()
 const initialPosts = getCachedBlogPosts()
 const loading = ref(initialPosts.length === 0)
 const categories = ref<BlogCategoryRecord[]>(initialCats)
 const allPosts = ref<BlogPostRecord[]>(initialPosts)
 const searchQuery = ref('')
+const visibleCount = ref(BLOG_PAGE_SIZE)
+const loadMoreSentinel = ref<HTMLElement | null>(null)
+let sentinelObserver: IntersectionObserver | null = null
 
 const activeCategorySlug = computed(() => String(route.params.categorySlug || '').trim())
 
@@ -57,6 +61,36 @@ const filteredPosts = computed(() => {
     const hay = `${p.Title} ${p.Excerpt} ${p.Tags} ${p.Category_Name}`.toLowerCase()
     return hay.includes(q)
   })
+})
+
+const visiblePosts = computed(() => filteredPosts.value.slice(0, visibleCount.value))
+const remainingCount = computed(() => Math.max(0, filteredPosts.value.length - visibleCount.value))
+
+function loadMorePosts() {
+  if (remainingCount.value > 0) {
+    visibleCount.value += BLOG_PAGE_SIZE
+  }
+}
+
+watch([activeCategorySlug, searchQuery], () => {
+  visibleCount.value = BLOG_PAGE_SIZE
+})
+
+watch(loadMoreSentinel, (el) => {
+  if (sentinelObserver) {
+    sentinelObserver.disconnect()
+    sentinelObserver = null
+  }
+  if (!el || typeof window === 'undefined' || !('IntersectionObserver' in window)) return
+  sentinelObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        loadMorePosts()
+      }
+    },
+    { rootMargin: '280px 0px' },
+  )
+  sentinelObserver.observe(el)
 })
 
 function formatDateVi(ts: number): string {
@@ -124,6 +158,13 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+onUnmounted(() => {
+  if (sentinelObserver) {
+    sentinelObserver.disconnect()
+    sentinelObserver = null
+  }
+})
 </script>
 
 <template>
@@ -185,39 +226,49 @@ onMounted(async () => {
           <div class="skeleton-card" v-for="n in 3" :key="n"></div>
         </div>
 
-        <div v-else-if="filteredPosts.length > 0" class="blog-grid">
-          <RouterLink
-            v-for="post in filteredPosts"
-            :key="post.ID || post.Slug"
-            :to="`/blog/${post.Slug}`"
-            class="post-card"
-          >
-            <div class="post-thumb">
-              <img
-                :src="post.Featured_Image || '/sections/sec-1.jpg'"
-                :alt="post.Featured_Alt || post.Title"
-                loading="lazy"
-              />
-              <span v-if="post.Pinned" class="pin-badge">
-                <i class="fas fa-thumbtack"></i> Nổi bật
-              </span>
-              <span v-if="post.Category_Name" class="cat-badge">{{ post.Category_Name }}</span>
-            </div>
-            <div class="post-body">
-              <h2>{{ post.Title }}</h2>
-              <p class="post-excerpt">
-                {{ post.Excerpt || buildAutoExcerpt(post.Content_HTML, 145) }}
-              </p>
-              <div class="post-meta">
-                <span><i class="far fa-user"></i> {{ post.Author }}</span>
-                <span>
-                  <i class="far fa-clock"></i> {{ estimateReadingMinutes(post.Content_HTML) }} phút ·
-                  {{ formatDateVi(post.Published_at || post.Updated_at) }}
+        <template v-else-if="filteredPosts.length > 0">
+          <div class="blog-grid">
+            <RouterLink
+              v-for="post in visiblePosts"
+              :key="post.ID || post.Slug"
+              :to="`/blog/${post.Slug}`"
+              class="post-card"
+            >
+              <div class="post-thumb">
+                <img
+                  :src="post.Featured_Image || '/sections/sec-1.jpg'"
+                  :alt="post.Featured_Alt || post.Title"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span v-if="post.Pinned" class="pin-badge">
+                  <i class="fas fa-thumbtack"></i> Nổi bật
                 </span>
+                <span v-if="post.Category_Name" class="cat-badge">{{ post.Category_Name }}</span>
               </div>
-            </div>
-          </RouterLink>
-        </div>
+              <div class="post-body">
+                <h2>{{ post.Title }}</h2>
+                <p class="post-excerpt">
+                  {{ post.Excerpt || buildAutoExcerpt(post.Content_HTML, 145) }}
+                </p>
+                <div class="post-meta">
+                  <span><i class="far fa-user"></i> {{ post.Author }}</span>
+                  <span>
+                    <i class="far fa-clock"></i> {{ estimateReadingMinutes(post.Content_HTML) }} phút ·
+                    {{ formatDateVi(post.Published_at || post.Updated_at) }}
+                  </span>
+                </div>
+              </div>
+            </RouterLink>
+          </div>
+
+          <div v-if="remainingCount > 0" ref="loadMoreSentinel" class="load-more-wrap">
+            <button type="button" class="btn-load-more" @click="loadMorePosts">
+              <i class="fas fa-chevron-down"></i>
+              Xem thêm bài viết (còn {{ remainingCount }} bài)
+            </button>
+          </div>
+        </template>
 
         <div v-else class="blog-empty">
           <i class="far fa-newspaper"></i>
@@ -502,6 +553,33 @@ onMounted(async () => {
   color: #fff;
   border-radius: 999px;
   font-weight: 600;
+}
+
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.btn-load-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 24px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-load-more:hover {
+  border-color: var(--kv-blue);
+  color: var(--kv-blue);
+  background: #eff6ff;
 }
 
 .blog-cta-banner {

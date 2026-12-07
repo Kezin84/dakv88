@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watchEffect } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import SiteHeader from '@/components/SiteHeader.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
@@ -19,11 +19,15 @@ import { applyPageSeo } from '@/utils/headSeo'
 const route = useRoute()
 const { siteContact } = useSiteContact()
 
+const FEED_PAGE_SIZE = 5
 const initialFeed = getCachedFeedPosts()
 const loading = ref(initialFeed.length === 0)
 const allPosts = ref<FeedPostRecord[]>(initialFeed)
 const activeFilter = ref<'all' | FeedPostType>('all')
 const copiedId = ref('')
+const visibleCount = ref(FEED_PAGE_SIZE)
+const loadMoreSentinel = ref<HTMLElement | null>(null)
+let sentinelObserver: IntersectionObserver | null = null
 
 // Lightbox state
 const lightboxImages = ref<string[]>([])
@@ -41,6 +45,36 @@ const filteredPosts = computed(() => {
   }
   if (activeFilter.value === 'all') return publicPosts.value
   return publicPosts.value.filter((p) => p.Post_type === activeFilter.value)
+})
+
+const visiblePosts = computed(() => filteredPosts.value.slice(0, visibleCount.value))
+const remainingCount = computed(() => Math.max(0, filteredPosts.value.length - visibleCount.value))
+
+function loadMorePosts() {
+  if (remainingCount.value > 0) {
+    visibleCount.value += FEED_PAGE_SIZE
+  }
+}
+
+watch([activeFilter, focusedPostId], () => {
+  visibleCount.value = FEED_PAGE_SIZE
+})
+
+watch(loadMoreSentinel, (el) => {
+  if (sentinelObserver) {
+    sentinelObserver.disconnect()
+    sentinelObserver = null
+  }
+  if (!el || typeof window === 'undefined' || !('IntersectionObserver' in window)) return
+  sentinelObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        loadMorePosts()
+      }
+    },
+    { rootMargin: '320px 0px' },
+  )
+  sentinelObserver.observe(el)
 })
 
 function formatDateTimeVi(ts: number): string {
@@ -156,6 +190,10 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   document.body.style.overflow = ''
+  if (sentinelObserver) {
+    sentinelObserver.disconnect()
+    sentinelObserver = null
+  }
 })
 </script>
 
@@ -220,7 +258,7 @@ onUnmounted(() => {
         </div>
 
         <div v-else-if="filteredPosts.length > 0" class="feed-stream">
-          <article v-for="post in filteredPosts" :key="post.ID || post._key" class="feed-card">
+          <article v-for="post in visiblePosts" :key="post.ID || post._key" class="feed-card">
             <div class="feed-card-head">
               <div class="author-left">
                 <img :src="siteContact.logoPrimary" :alt="siteContact.brandName" class="author-logo" />
@@ -276,6 +314,7 @@ onUnmounted(() => {
                   :src="imgUrl"
                   :alt="post.Title || post.Customer_Name || `Ảnh hỗ trợ khách hàng ${siteContact.brandName}`"
                   loading="lazy"
+                  decoding="async"
                 />
                 <span v-if="idx === 3 && post.Images.length > 4" class="more-overlay">
                   +{{ post.Images.length - 4 }} ảnh
@@ -301,6 +340,13 @@ onUnmounted(() => {
               </a>
             </div>
           </article>
+
+          <div v-if="remainingCount > 0" ref="loadMoreSentinel" class="load-more-wrap">
+            <button type="button" class="btn-load-more" @click="loadMorePosts">
+              <i class="fas fa-chevron-down"></i>
+              Xem thêm bài đăng (còn {{ remainingCount }} bài)
+            </button>
+          </div>
         </div>
 
         <div v-else class="feed-empty">
@@ -752,6 +798,33 @@ onUnmounted(() => {
   padding: 10px 20px;
   border-radius: 999px;
   font-weight: 700;
+}
+
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0 0.75rem;
+}
+
+.btn-load-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 24px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-load-more:hover {
+  border-color: var(--kv-blue);
+  color: var(--kv-blue);
+  background: #eff6ff;
 }
 
 /* Lightbox */
