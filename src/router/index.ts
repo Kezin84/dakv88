@@ -114,4 +114,24 @@ router.beforeEach(async (to) => {
   }
 })
 
+const GA4_MEASUREMENT_ID = 'G-XKSYJ9YKW3'
+
+router.afterEach((to) => {
+  if (typeof window === 'undefined') return
+  const isNoIndex = to.matched.some((record) => Boolean(record.meta?.noindex))
+  if (isNoIndex) return
+
+  const gtagFn = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag
+  if (typeof gtagFn !== 'function') return
+
+  window.setTimeout(() => {
+    gtagFn('event', 'page_view', {
+      send_to: GA4_MEASUREMENT_ID,
+      page_title: document.title,
+      page_path: to.fullPath,
+      page_location: window.location.href,
+    })
+  }, 80)
+})
+
 export default router
