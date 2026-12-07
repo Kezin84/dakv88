@@ -173,9 +173,11 @@ const scrollToContact = async () => {
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: var(--kv-blue);
+  opacity: 0;
   transform: scaleX(0);
   transform-origin: center;
-  transition: transform 0.22s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  pointer-events: none;
 }
 
 .nav-link:hover {

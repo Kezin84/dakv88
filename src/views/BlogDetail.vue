@@ -5,7 +5,7 @@ import SiteHeader from '@/components/SiteHeader.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import FloatingActions from '@/components/FloatingActions.vue'
 import { useSiteContact } from '@/services/siteConfig'
-import { fetchBlogPosts, type BlogPostRecord } from '@/services/blogApi'
+import { fetchBlogPosts, getCachedBlogPosts, type BlogPostRecord } from '@/services/blogApi'
 import {
   isPostPubliclyVisible,
   renderBlogArticleHtml,
@@ -20,8 +20,9 @@ import { applyPageSeo } from '@/utils/headSeo'
 const route = useRoute()
 const { siteContact } = useSiteContact()
 
-const loading = ref(true)
-const allPosts = ref<BlogPostRecord[]>([])
+const initialPosts = getCachedBlogPosts()
+const loading = ref(initialPosts.length === 0)
+const allPosts = ref<BlogPostRecord[]>(initialPosts)
 const tocOpen = ref(true)
 const openFaqIndex = ref<number | null>(0)
 
@@ -108,11 +109,15 @@ watchEffect(() => {
 })
 
 onMounted(async () => {
-  loading.value = true
+  if (allPosts.value.length === 0) {
+    loading.value = true
+  }
   try {
     allPosts.value = await fetchBlogPosts(siteContact.value)
   } catch {
-    allPosts.value = []
+    if (allPosts.value.length === 0) {
+      allPosts.value = []
+    }
   } finally {
     loading.value = false
   }

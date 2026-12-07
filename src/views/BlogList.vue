@@ -8,6 +8,8 @@ import { useSiteContact } from '@/services/siteConfig'
 import {
   fetchBlogCategories,
   fetchBlogPosts,
+  getCachedBlogCategories,
+  getCachedBlogPosts,
   type BlogCategoryRecord,
   type BlogPostRecord,
 } from '@/services/blogApi'
@@ -24,9 +26,11 @@ import { applyPageSeo } from '@/utils/headSeo'
 const route = useRoute()
 const { siteContact } = useSiteContact()
 
-const loading = ref(true)
-const categories = ref<BlogCategoryRecord[]>([])
-const allPosts = ref<BlogPostRecord[]>([])
+const initialCats = getCachedBlogCategories()
+const initialPosts = getCachedBlogPosts()
+const loading = ref(initialPosts.length === 0)
+const categories = ref<BlogCategoryRecord[]>(initialCats)
+const allPosts = ref<BlogPostRecord[]>(initialPosts)
 const searchQuery = ref('')
 
 const activeCategorySlug = computed(() => String(route.params.categorySlug || '').trim())
@@ -101,7 +105,9 @@ watchEffect(() => {
 })
 
 onMounted(async () => {
-  loading.value = true
+  if (allPosts.value.length === 0) {
+    loading.value = true
+  }
   try {
     const [cats, posts] = await Promise.all([
       fetchBlogCategories(),
@@ -110,8 +116,10 @@ onMounted(async () => {
     categories.value = cats
     allPosts.value = posts
   } catch {
-    categories.value = []
-    allPosts.value = []
+    if (allPosts.value.length === 0) {
+      categories.value = []
+      allPosts.value = []
+    }
   } finally {
     loading.value = false
   }

@@ -85,14 +85,46 @@ export function compareFeedPosts(a: FeedPostRecord, b: FeedPostRecord): number {
   return (b.Created_at || 0) - (a.Created_at || 0)
 }
 
-export async function fetchFeedPosts(): Promise<FeedPostRecord[]> {
-  const snap = await get(dbRef(db, 'feed_posts'))
-  const raw = snap.val()
-  if (!raw || typeof raw !== 'object') return []
-  return Object.entries(raw)
-    .map(([key, val]) => normalizeFeedPost(val as Record<string, unknown>, key))
-    .filter((p) => p.ID || p.Content || p.Images.length > 0)
-    .sort(compareFeedPosts)
+const FEED_CACHE_TTL_MS = 60 * 1000
+let cachedFeedPosts: FeedPostRecord[] | null = null
+let cachedFeedAt = 0
+let inflightFeed: Promise<FeedPostRecord[]> | null = null
+
+export function getCachedFeedPosts(): FeedPostRecord[] {
+  return cachedFeedPosts ? [...cachedFeedPosts] : []
+}
+
+export function invalidateFeedCache() {
+  cachedFeedPosts = null
+  cachedFeedAt = 0
+}
+
+export async function fetchFeedPosts(forceRefresh = false): Promise<FeedPostRecord[]> {
+  const now = Date.now()
+  if (!forceRefresh && cachedFeedPosts && now - cachedFeedAt < FEED_CACHE_TTL_MS) {
+    return [...cachedFeedPosts]
+  }
+  if (!forceRefresh && inflightFeed) {
+    return inflightFeed
+  }
+  inflightFeed = get(dbRef(db, 'feed_posts'))
+    .then((snap) => {
+      const raw = snap.val()
+      const list =
+        !raw || typeof raw !== 'object'
+          ? []
+          : Object.entries(raw)
+              .map(([key, val]) => normalizeFeedPost(val as Record<string, unknown>, key))
+              .filter((p) => p.ID || p.Content || p.Images.length > 0)
+              .sort(compareFeedPosts)
+      cachedFeedPosts = list
+      cachedFeedAt = Date.now()
+      return [...list]
+    })
+    .finally(() => {
+      inflightFeed = null
+    })
+  return inflightFeed
 }
 
 export async function saveFeedPost(
@@ -128,10 +160,12 @@ export async function saveFeedPost(
   }
 
   await set(dbRef(db, `feed_posts/${key}`), record)
+  invalidateFeedCache()
   return normalizeFeedPost(record, key)
 }
 
 export async function deleteFeedPost(rowKey: string): Promise<void> {
   if (!rowKey) return
   await remove(dbRef(db, `feed_posts/${rowKey}`))
+  invalidateFeedCache()
 }

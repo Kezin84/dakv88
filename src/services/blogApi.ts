@@ -114,14 +114,56 @@ export const DEFAULT_BLOG_CATEGORIES: Omit<BlogCategoryRecord, '_key' | 'Updated
   },
 ]
 
-export async function fetchBlogCategories(): Promise<BlogCategoryRecord[]> {
-  const snap = await get(dbRef(db, 'blog_categories'))
-  const raw = snap.val()
-  if (!raw || typeof raw !== 'object') return []
-  return Object.entries(raw)
-    .map(([key, val]) => normalizeBlogCategory({ ...(val as Record<string, unknown>), _key: key }) as BlogCategoryRecord)
-    .filter((c) => c.ID || c.Name)
-    .sort((a, b) => (a.Order || 999) - (b.Order || 999) || a.Name.localeCompare(b.Name, 'vi'))
+const BLOG_CACHE_TTL_MS = 60 * 1000
+let cachedCategories: BlogCategoryRecord[] | null = null
+let cachedCategoriesAt = 0
+let inflightCategories: Promise<BlogCategoryRecord[]> | null = null
+
+let cachedPosts: BlogPostRecord[] | null = null
+let cachedPostsAt = 0
+let inflightPosts: Promise<BlogPostRecord[]> | null = null
+
+export function getCachedBlogCategories(): BlogCategoryRecord[] {
+  return cachedCategories ? [...cachedCategories] : []
+}
+
+export function getCachedBlogPosts(): BlogPostRecord[] {
+  return cachedPosts ? [...cachedPosts] : []
+}
+
+export function invalidateBlogCache() {
+  cachedCategories = null
+  cachedCategoriesAt = 0
+  cachedPosts = null
+  cachedPostsAt = 0
+}
+
+export async function fetchBlogCategories(forceRefresh = false): Promise<BlogCategoryRecord[]> {
+  const now = Date.now()
+  if (!forceRefresh && cachedCategories && now - cachedCategoriesAt < BLOG_CACHE_TTL_MS) {
+    return [...cachedCategories]
+  }
+  if (!forceRefresh && inflightCategories) {
+    return inflightCategories
+  }
+  inflightCategories = get(dbRef(db, 'blog_categories'))
+    .then((snap) => {
+      const raw = snap.val()
+      const list =
+        !raw || typeof raw !== 'object'
+          ? []
+          : Object.entries(raw)
+              .map(([key, val]) => normalizeBlogCategory({ ...(val as Record<string, unknown>), _key: key }) as BlogCategoryRecord)
+              .filter((c) => c.ID || c.Name)
+              .sort((a, b) => (a.Order || 999) - (b.Order || 999) || a.Name.localeCompare(b.Name, 'vi'))
+      cachedCategories = list
+      cachedCategoriesAt = Date.now()
+      return [...list]
+    })
+    .finally(() => {
+      inflightCategories = null
+    })
+  return inflightCategories
 }
 
 export async function saveBlogCategory(
@@ -145,12 +187,14 @@ export async function saveBlogCategory(
     Updated_at: now,
   }
   await set(dbRef(db, `blog_categories/${key}`), record)
+  invalidateBlogCache()
   return { ...record, _key: key }
 }
 
 export async function deleteBlogCategory(rowKey: string): Promise<void> {
   if (!rowKey) return
   await remove(dbRef(db, `blog_categories/${rowKey}`))
+  invalidateBlogCache()
 }
 
 export async function seedDefaultBlogCategories(): Promise<BlogCategoryRecord[]> {
@@ -164,14 +208,35 @@ export async function seedDefaultBlogCategories(): Promise<BlogCategoryRecord[]>
   return created
 }
 
-export async function fetchBlogPosts(siteContact = DEFAULT_SITE_CONTACT): Promise<BlogPostRecord[]> {
-  const snap = await get(dbRef(db, 'blog_posts'))
-  const raw = snap.val()
-  if (!raw || typeof raw !== 'object') return []
-  return Object.entries(raw)
-    .map(([key, val]) => normalizeBlogPost({ ...(val as Record<string, unknown>), _key: key }, siteContact) as BlogPostRecord)
-    .filter((p) => p.ID || p.Title)
-    .sort(compareBlogPosts)
+export async function fetchBlogPosts(
+  siteContact = DEFAULT_SITE_CONTACT,
+  forceRefresh = false,
+): Promise<BlogPostRecord[]> {
+  const now = Date.now()
+  if (!forceRefresh && cachedPosts && now - cachedPostsAt < BLOG_CACHE_TTL_MS) {
+    return [...cachedPosts]
+  }
+  if (!forceRefresh && inflightPosts) {
+    return inflightPosts
+  }
+  inflightPosts = get(dbRef(db, 'blog_posts'))
+    .then((snap) => {
+      const raw = snap.val()
+      const list =
+        !raw || typeof raw !== 'object'
+          ? []
+          : Object.entries(raw)
+              .map(([key, val]) => normalizeBlogPost({ ...(val as Record<string, unknown>), _key: key }, siteContact) as BlogPostRecord)
+              .filter((p) => p.ID || p.Title)
+              .sort(compareBlogPosts)
+      cachedPosts = list
+      cachedPostsAt = Date.now()
+      return [...list]
+    })
+    .finally(() => {
+      inflightPosts = null
+    })
+  return inflightPosts
 }
 
 export async function saveBlogPost(
@@ -245,12 +310,14 @@ export async function saveBlogPost(
   }
 
   await set(dbRef(db, `blog_posts/${key}`), recordToWrite)
+  invalidateBlogCache()
   return normalizeBlogPost({ ...recordToWrite, _key: key }) as BlogPostRecord
 }
 
 export async function deleteBlogPost(rowKey: string): Promise<void> {
   if (!rowKey) return
   await remove(dbRef(db, `blog_posts/${rowKey}`))
+  invalidateBlogCache()
 }
 
 async function compressImageToWebp(file: File, maxWidth = 1200, quality = 0.84): Promise<Blob> {

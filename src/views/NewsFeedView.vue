@@ -7,6 +7,7 @@ import FloatingActions from '@/components/FloatingActions.vue'
 import { useSiteContact } from '@/services/siteConfig'
 import {
   fetchFeedPosts,
+  getCachedFeedPosts,
   FEED_TYPE_META,
   type FeedPostRecord,
   type FeedPostType,
@@ -18,8 +19,9 @@ import { applyPageSeo } from '@/utils/headSeo'
 const route = useRoute()
 const { siteContact } = useSiteContact()
 
-const loading = ref(true)
-const allPosts = ref<FeedPostRecord[]>([])
+const initialFeed = getCachedFeedPosts()
+const loading = ref(initialFeed.length === 0)
+const allPosts = ref<FeedPostRecord[]>(initialFeed)
 const activeFilter = ref<'all' | FeedPostType>('all')
 const copiedId = ref('')
 
@@ -139,7 +141,9 @@ watchEffect(() => {
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
-  loading.value = true
+  if (allPosts.value.length === 0) {
+    loading.value = true
+  }
   try {
     allPosts.value = await fetchFeedPosts()
   } catch {

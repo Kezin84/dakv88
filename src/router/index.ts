@@ -1,5 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import IndustriesView from '../views/IndustriesView.vue'
+import PricingView from '../views/PricingView.vue'
+import WarrantyView from '../views/WarrantyView.vue'
+import ContactView from '../views/ContactView.vue'
+import NewsFeedView from '../views/NewsFeedView.vue'
+import BlogList from '../views/BlogList.vue'
+import BlogDetail from '../views/BlogDetail.vue'
 import { getAuthorizedAdminUser } from '@/config/adminAuth'
 
 const router = createRouter({
@@ -20,12 +27,12 @@ const router = createRouter({
     {
       path: '/nganh-hang',
       name: 'industries',
-      component: () => import('../views/IndustriesView.vue'),
+      component: IndustriesView,
     },
     {
       path: '/phi-dich-vu',
       name: 'pricing',
-      component: () => import('../views/PricingView.vue'),
+      component: PricingView,
     },
     {
       path: '/bang-gia',
@@ -34,32 +41,32 @@ const router = createRouter({
     {
       path: '/bao-hanh',
       name: 'warranty',
-      component: () => import('../views/WarrantyView.vue'),
+      component: WarrantyView,
     },
     {
       path: '/lien-he',
       name: 'contact',
-      component: () => import('../views/ContactView.vue'),
+      component: ContactView,
     },
     {
       path: '/bang-tin/:postId?',
       name: 'news-feed',
-      component: () => import('../views/NewsFeedView.vue'),
+      component: NewsFeedView,
     },
     {
       path: '/blog',
       name: 'blog-list',
-      component: () => import('../views/BlogList.vue'),
+      component: BlogList,
     },
     {
       path: '/blog/danh-muc/:categorySlug',
       name: 'blog-category',
-      component: () => import('../views/BlogList.vue'),
+      component: BlogList,
     },
     {
       path: '/blog/:slug',
       name: 'blog-detail',
-      component: () => import('../views/BlogDetail.vue'),
+      component: BlogDetail,
     },
     {
       path: '/login',
