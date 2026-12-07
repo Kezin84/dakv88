@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   loginWithGoogleFirebase,
   loginWithEmailPasswordFirebase,
-  ALLOWED_ADMIN_EMAILS,
 } from '@/config/adminAuth'
 import { useSiteContact } from '@/services/siteConfig'
 import { applyPageSeo } from '@/utils/headSeo'
@@ -131,7 +130,7 @@ onMounted(() => {
 
       <div class="login-footer">
         <p class="allowed-hint">
-          Email được cấp quyền: <code>{{ ALLOWED_ADMIN_EMAILS.join(', ') }}</code>
+          Chỉ dành cho tài khoản quản trị DAKV88 được cấp quyền.
         </p>
         <RouterLink to="/" class="back-link">
           <i class="fas fa-arrow-left"></i> Quay lại trang chủ

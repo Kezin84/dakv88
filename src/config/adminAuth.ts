@@ -8,7 +8,12 @@ import {
 } from 'firebase/auth'
 import { auth } from './firebase'
 
-const DEFAULT_ALLOWED_ADMIN_EMAILS = ['bazoka24101973@gmail.com', 'anh.nvd@gmail.com']
+const DEFAULT_ALLOWED_ADMIN_EMAILS = [
+  'nguyenvodinhanhpy@gmail.com',
+  'nguyenvodinhanh@gmail.com',
+  'anh.nvd@gmail.com',
+  'bazoka24101973@gmail.com',
+]
 
 function parseAllowedAdminEmails(): string[] {
   const raw = String(import.meta.env.VITE_ADMIN_EMAILS || '').trim()
