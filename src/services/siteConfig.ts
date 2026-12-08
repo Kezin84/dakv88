@@ -22,6 +22,7 @@ export interface CommunityItem {
   url: string
   imageUrl: string
   enabled: boolean
+  includeInSameAs: boolean
 }
 
 export interface SiteContactConfig {

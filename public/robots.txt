@@ -1,29 +1,122 @@
+# DAKV88 — KiotViet (https://dakv88.site) — SEO, GEO & AEO Crawling Rules
+# Explicitly welcome Search Engines and AI Search / Retrieval Crawlers
+# AI Knowledge Bases: https://dakv88.site/llms.txt & https://dakv88.site/llms-full.txt
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: Meta-ExternalAgent
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
+User-agent: Amazonbot
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
+
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /admin/
 Disallow: /login
 Disallow: /api/
+Disallow: /blog?q=*
+Disallow: /blog?cat=*
 
-# Explicit allow for AI Search & Citation Crawlers (GEO)
-User-agent: OAI-SearchBot
-Allow: /
-User-agent: ChatGPT-User
-Allow: /
-User-agent: GPTBot
-Allow: /
-User-agent: PerplexityBot
-Allow: /
-User-agent: Perplexity-User
-Allow: /
-User-agent: ClaudeBot
-Allow: /
-User-agent: Claude-SearchBot
-Allow: /
-User-agent: anthropic-ai
-Allow: /
-User-agent: Google-Extended
-Allow: /
-User-agent: Applebot-Extended
-Allow: /
-
-Sitemap: https://dakv88.workers.dev/sitemap_index.xml
+Sitemap: https://dakv88.site/sitemap_index.xml

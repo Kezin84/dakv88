@@ -48,12 +48,12 @@ watchEffect(() => {
   const c = siteContact.value
   const origin = resolveSiteOrigin(
     c,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   )
   applyPageSeo({
     title: `Bảng Phí Dịch Vụ Phần Mềm KiotViet Mới Nhất | ${c.brandName}`,
     description:
-      'Bảng phí dịch vụ KiotViet chính thức cho Bán lẻ, Ăn uống F&B, Làm đẹp và Lưu trú từ 220.000đ – 270.000đ/tháng. Tặng Hóa đơn điện tử miễn phí, Chữ ký số & Kế toán hộ kinh doanh.',
+      'Bảng phí dịch vụ KiotViet chính thức cho Bán lẻ, F&B, Làm đẹp và Lưu trú từ 220.000đ/tháng. Tặng Hóa đơn điện tử, Chữ ký số & Kế toán.',
     keywords:
       'phí dịch vụ kiotviet, bảng giá kiotviet, giá phần mềm kiotviet, gói hỗ trợ kiotviet, gói chuyên nghiệp kiotviet, hóa đơn điện tử kiotviet miễn phí',
     canonical: `${origin}/phi-dich-vu`,

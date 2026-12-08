@@ -1,4 +1,5 @@
 // Client-side Head SEO & JSON-LD manager for SPA navigation
+import { fitSeoTitle, fitSeoDescription } from '@/utils/blogSeo.js'
 
 export interface PageSeoInput {
   title: string
@@ -54,26 +55,29 @@ function upsertJsonLd(data: Record<string, unknown> | null | undefined) {
 export function applyPageSeo(input: PageSeoInput) {
   if (typeof document === 'undefined') return
   document.documentElement.lang = 'vi'
-  if (input.title) document.title = input.title
+  const safeTitle = input.title ? fitSeoTitle(input.title, 60) : ''
+  const safeDescription = input.description ? fitSeoDescription(input.description, 160) : ''
+  if (safeTitle) document.title = safeTitle
 
   const canonical =
     input.canonical ||
     (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '')
 
-  if (input.description) {
-    upsertMeta('name', 'description', input.description)
-    upsertMeta('property', 'og:description', input.description)
-    upsertMeta('name', 'twitter:description', input.description)
+  if (safeDescription) {
+    upsertMeta('name', 'description', safeDescription)
+    upsertMeta('property', 'og:description', safeDescription)
+    upsertMeta('name', 'twitter:description', safeDescription)
   }
   if (input.keywords) {
     upsertMeta('name', 'keywords', input.keywords)
   }
   upsertMeta('name', 'robots', input.robots || 'index, follow, max-image-preview:large, max-snippet:-1')
+  upsertMeta('property', 'og:site_name', 'DAKV88 — KiotViet')
   upsertMeta('property', 'og:locale', 'vi_VN')
   upsertMeta('property', 'og:type', input.ogType || 'website')
-  if (input.title) {
-    upsertMeta('property', 'og:title', input.title)
-    upsertMeta('name', 'twitter:title', input.title)
+  if (safeTitle) {
+    upsertMeta('property', 'og:title', safeTitle)
+    upsertMeta('name', 'twitter:title', safeTitle)
   }
   if (canonical) {
     upsertCanonical(canonical)

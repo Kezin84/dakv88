@@ -144,7 +144,7 @@ const showAdvanced = ref(false)
 const siteOrigin = computed(() =>
   resolveSiteOrigin(
     siteContact.value,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   ),
 )
 

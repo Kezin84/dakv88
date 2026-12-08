@@ -30,12 +30,12 @@ watchEffect(() => {
   const c = siteContact.value
   const origin = resolveSiteOrigin(
     c,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   )
   applyPageSeo({
     title: `Giải Pháp Phần Mềm KiotViet Theo Ngành Hàng | ${c.brandName}`,
     description:
-      'Khám phá giải pháp phần mềm quản lý bán hàng KiotViet chuyên biệt cho 4 nhóm ngành (32 lĩnh vực): Bán buôn – Bán lẻ, Ăn uống F&B, Sức khỏe – Làm đẹp và Khách sạn – Lưu trú.',
+      'Giải pháp phần mềm quản lý bán hàng KiotViet chuyên biệt cho 4 nhóm ngành (32 lĩnh vực): Bán lẻ, F&B, Làm đẹp và Khách sạn – Lưu trú.',
     keywords:
       'ngành hàng kiotviet, phần mềm kiotviet bán lẻ, kiotviet fnb nhà hàng cafe, kiotviet spa salon, kiotviet khách sạn homestay',
     canonical: `${origin}/nganh-hang`,

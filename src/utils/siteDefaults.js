@@ -26,6 +26,7 @@ export const DEFAULT_COMMUNITIES = [
     url: 'https://www.facebook.com/groups/176698276219215',
     imageUrl: '/community/share.jpg',
     enabled: true,
+    includeInSameAs: true,
   },
   {
     id: 'review',
@@ -34,6 +35,7 @@ export const DEFAULT_COMMUNITIES = [
     url: 'https://www.facebook.com/groups/417686529506552',
     imageUrl: '/community/review.jpg',
     enabled: true,
+    includeInSameAs: true,
   },
   {
     id: 'fanpage',
@@ -42,14 +44,16 @@ export const DEFAULT_COMMUNITIES = [
     url: 'https://www.facebook.com/profile.php?id=61593199430200',
     imageUrl: '/community/fanpage.jpg',
     enabled: true,
+    includeInSameAs: true,
   },
   {
     id: 'telegram',
     title: 'Tư Vấn Lắp Đặt Phần Mềm KiotViet',
     desc: 'Kênh Telegram hỗ trợ trực tiếp',
-    url: 'https://demo.nguyentrungba.com/phan-mem-ban-hang-kiotviet',
+    url: 'https://t.me/dakv88',
     imageUrl: '/community/telegram.jpg',
     enabled: true,
+    includeInSameAs: true,
   },
 ]
 
@@ -74,9 +78,9 @@ export const DEFAULT_SITE_CONTACT = {
   logoPrimary: '/logo-dakv88.png',
   logoSecondary: '/logo-kiotviet.png',
   shareImage: '/sections/sec-1.jpg',
-  seoHomeTitle: 'Phần Mềm Quản Lý Bán Hàng KiotViet – Tư Vấn & Dùng Thử | DAKV88',
+  seoHomeTitle: 'Phần Mềm Bán Hàng KiotViet – Tư Vấn & Dùng Thử | DAKV88',
   seoHomeDescription:
-    'Nguyễn Võ Đình Anh (DAKV88) – Chuyên viên kinh doanh KiotViet. Tư vấn lắp đặt phần mềm quản lý bán hàng toàn quốc & nước ngoài, tặng Chữ ký số, Hóa đơn điện tử, hỗ trợ 24/24.',
+    'Nguyễn Võ Đình Anh (DAKV88) – Chuyên viên KiotViet hỗ trợ lắp đặt toàn quốc & nước ngoài, tặng Chữ ký số, Hóa đơn điện tử 24/24.',
   seoHomeKeywords:
     'kiotviet, phần mềm quản lý bán hàng kiotviet, dakv88, nguyễn võ đình anh kiotviet, dùng thử kiotviet, bảng giá kiotviet, hóa đơn điện tử kiotviet',
   blogSectionTitle: 'Blog & Cẩm Nang Kinh Doanh KiotViet',
@@ -86,14 +90,14 @@ export const DEFAULT_SITE_CONTACT = {
   defaultAuthorRole: 'Chuyên viên kinh doanh phần mềm quản lý bán hàng KiotViet',
   defaultAuthorBio:
     'Chuyên viên tư vấn và triển khai giải pháp quản lý bán hàng KiotViet cho hàng ngàn hộ kinh doanh bán lẻ, F&B, làm đẹp và lưu trú trong nước lẫn nước ngoài, hỗ trợ đồng bộ đa kênh, thuế và hóa đơn điện tử 24/24.',
-  warrantyTitle: 'Chính Sách Bảo Hành & Hỗ Trợ Kỹ Thuật KiotViet 24/24 | DAKV88',
+  warrantyTitle: 'Bảo Hành & Hỗ Trợ Kỹ Thuật KiotViet 24/24 | DAKV88',
   warrantyDescription:
-    'Chính sách bảo hành phần cứng POS chính hãng, bảo trì phần mềm KiotViet, hỗ trợ cài đặt từ xa 24/24, Chữ ký số và Hóa đơn điện tử trực tiếp bởi Nguyễn Võ Đình Anh (DAKV88).',
+    'Chính sách bảo hành phần cứng POS chính hãng, bảo trì phần mềm KiotViet, hỗ trợ cài đặt từ xa 24/24, Chữ ký số & HĐĐT bởi DAKV88.',
   warrantyPolicyNote:
     'Cam kết hỗ trợ kỹ thuật phần mềm miễn phí 24/24 suốt quá trình sử dụng, bảo hành thiết bị phần cứng POS chính hãng theo tiêu chuẩn nhà sản xuất và hỗ trợ cài đặt từ xa qua UltraViewer/AnyDesk.',
-  contactPageTitle: 'Liên Hệ Nguyễn Võ Đình Anh (DAKV88) – Chuyên Viên KiotViet 24/24',
+  contactPageTitle: 'Liên Hệ Nguyễn Võ Đình Anh (DAKV88) – KiotViet 24/24',
   contactPageDescription:
-    'Thông tin liên hệ chính chủ Nguyễn Võ Đình Anh (DAKV88) – Chuyên viên kinh doanh CTCP KiotViet. Hotline/Zalo 0933.511.334, địa chỉ WASECO Tân Bình TP.HCM, hỗ trợ toàn quốc & nước ngoài.',
+    'Liên hệ chính chủ Nguyễn Võ Đình Anh (DAKV88) – Chuyên viên KiotViet. Hotline/Zalo 0933.511.334, WASECO Tân Bình TP.HCM, hỗ trợ 24/24.',
   socialLinks: DEFAULT_SOCIAL_LINKS,
   communities: DEFAULT_COMMUNITIES,
   updatedAt: 0,
@@ -126,6 +130,12 @@ export function normalizeSocialList(raw) {
     })
 }
 
+export function normalizeCommunityUrl(raw = '') {
+  const clean = String(raw || '').trim()
+  if (!clean) return ''
+  return clean.replace(/^https?:\/\/(?:web|m)\.facebook\.com\b/i, 'https://www.facebook.com')
+}
+
 export function normalizeCommunityList(raw) {
   if (!Array.isArray(raw) || raw.length === 0) {
     return DEFAULT_COMMUNITIES.map((x) => ({ ...x }))
@@ -135,13 +145,22 @@ export function normalizeCommunityList(raw) {
     .map((item, idx) => {
       const id = String(item.id || `comm-${idx + 1}`).trim()
       const fallback = DEFAULT_COMMUNITIES.find((d) => d.id === id)
+      const rawUrl = normalizeCommunityUrl(item.url || '')
+      const normalizedUrl =
+        /^https?:\/\/demo\.nguyentrungba\.com\b/i.test(rawUrl) && fallback?.url
+          ? fallback.url
+          : rawUrl
       return {
         id,
         title: String(item.title || fallback?.title || 'Cộng đồng').trim(),
         desc: String(item.desc || '').trim(),
-        url: String(item.url || '').trim(),
+        url: normalizedUrl,
         imageUrl: String(item.imageUrl || fallback?.imageUrl || `/community/${id}.jpg`).trim(),
         enabled: item.enabled !== false,
+        includeInSameAs:
+          item.includeInSameAs !== undefined
+            ? Boolean(item.includeInSameAs)
+            : !/demo\.|localhost/i.test(normalizedUrl),
       }
     })
 }
@@ -200,10 +219,10 @@ export function normalizeSiteContact(raw = {}) {
   }
 }
 
-export function resolveSiteOrigin(siteContact, fallbackOrigin = 'https://dakv88.workers.dev') {
+export function resolveSiteOrigin(siteContact, fallbackOrigin = 'https://dakv88.site') {
   const configured = String(siteContact?.siteUrl || '')
     .trim()
     .replace(/\/+$/, '')
   if (/^https?:\/\//i.test(configured)) return configured
-  return String(fallbackOrigin || 'https://dakv88.workers.dev').replace(/\/+$/, '')
+  return String(fallbackOrigin || 'https://dakv88.site').replace(/\/+$/, '')
 }

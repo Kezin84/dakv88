@@ -79,6 +79,30 @@ export function buildAutoExcerpt(html = '', maxLen = 175) {
   return cut ? `${cut}...` : text.slice(0, maxLen)
 }
 
+export function fitSeoTitle(raw = '', maxLen = 60) {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim()
+  if (!clean || clean.length <= maxLen) return clean
+  const pipeIdx = clean.lastIndexOf(' | ')
+  if (pipeIdx > 10) {
+    const suffix = clean.slice(pipeIdx)
+    const room = maxLen - suffix.length
+    if (room >= 18) {
+      const head = clean.slice(0, pipeIdx)
+      const cut = head.slice(0, room).replace(/[\s–—-]+$/, '').replace(/\s+\S*$/, '').trim()
+      if (cut) return `${cut}${suffix}`
+    }
+  }
+  const cut = clean.slice(0, maxLen - 1).replace(/\s+\S*$/, '').trim()
+  return cut ? `${cut}…` : clean.slice(0, maxLen)
+}
+
+export function fitSeoDescription(raw = '', maxLen = 160) {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim()
+  if (!clean || clean.length <= maxLen) return clean
+  const cut = clean.slice(0, maxLen - 1).replace(/\s+\S*$/, '').replace(/[,;:\-–—]+$/, '').trim()
+  return cut ? `${cut}…` : clean.slice(0, maxLen)
+}
+
 export function sanitizeBlogHtml(html = '') {
   let clean = String(html || '')
   clean = clean.replace(
@@ -622,22 +646,28 @@ export function analyzePostSeo(rawPost = {}, siteOrigin = '') {
   }
 }
 
-export function toAbsoluteUrl(urlOrPath = '', origin = 'https://dakv88.workers.dev') {
+export function toAbsoluteUrl(urlOrPath = '', origin = 'https://dakv88.site') {
   const clean = String(urlOrPath || '').trim()
   if (!clean) return ''
   if (/^https?:\/\//i.test(clean)) return clean
-  const base = String(origin || 'https://dakv88.workers.dev').replace(/\/+$/, '')
+  const base = String(origin || 'https://dakv88.site').replace(/\/+$/, '')
   return `${base}${clean.startsWith('/') ? clean : `/${clean}`}`
 }
 
-export function buildHomeJsonLd(siteContact = DEFAULT_SITE_CONTACT, fallbackOrigin = 'https://dakv88.workers.dev') {
+export function buildHomeJsonLd(siteContact = DEFAULT_SITE_CONTACT, fallbackOrigin = 'https://dakv88.site') {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const sameAs = (siteContact.socialLinks || [])
     .filter((s) => s.enabled !== false && /^https?:\/\//i.test(String(s.link || '')))
     .map((s) => s.link)
 
   const communityUrls = (siteContact.communities || [])
-    .filter((c) => c.enabled !== false && /^https?:\/\//i.test(String(c.url || '')))
+    .filter(
+      (c) =>
+        c.enabled !== false &&
+        c.includeInSameAs !== false &&
+        /^https?:\/\//i.test(String(c.url || '')) &&
+        !/demo\.|localhost/i.test(String(c.url || '')),
+    )
     .map((c) => c.url)
 
   const allSameAs = [...new Set([...sameAs, ...communityUrls])]
@@ -701,7 +731,7 @@ export function buildHomeJsonLd(siteContact = DEFAULT_SITE_CONTACT, fallbackOrig
   }
 }
 
-export function buildBlogJsonLd(rawPost = {}, siteContact = DEFAULT_SITE_CONTACT, fallbackOrigin = 'https://dakv88.workers.dev') {
+export function buildBlogJsonLd(rawPost = {}, siteContact = DEFAULT_SITE_CONTACT, fallbackOrigin = 'https://dakv88.site') {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const post = normalizeBlogPost(rawPost, siteContact)
   const canonicalUrl = post.Canonical_URL || `${origin}/blog/${post.Slug}`
@@ -724,12 +754,16 @@ export function buildBlogJsonLd(rawPost = {}, siteContact = DEFAULT_SITE_CONTACT
     dateModified: modifiedIso,
     inLanguage: 'vi-VN',
     wordCount: countWords(post.Content_HTML),
+    speakable: {
+      '@type': 'SpeakableSpecification',
+      cssSelector: ['.article-h1', '.article-content > p:first-of-type'],
+    },
     author: {
       '@type': 'Person',
       name: post.Author || siteContact.defaultAuthor,
       ...(post.Author_Role ? { jobTitle: post.Author_Role } : {}),
       ...(post.Author_Bio ? { description: post.Author_Bio } : {}),
-      url: origin,
+      url: `${origin}/lien-he`,
     },
     publisher: {
       '@type': 'Organization',
@@ -787,7 +821,7 @@ export function buildBlogJsonLd(rawPost = {}, siteContact = DEFAULT_SITE_CONTACT
   return { '@context': 'https://schema.org', '@graph': graph }
 }
 
-export function buildBlogListJsonLd(siteContact = DEFAULT_SITE_CONTACT, fallbackOrigin = 'https://dakv88.workers.dev') {
+export function buildBlogListJsonLd(siteContact = DEFAULT_SITE_CONTACT, fallbackOrigin = 'https://dakv88.site') {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   return {
     '@context': 'https://schema.org',
@@ -814,7 +848,7 @@ export function buildBlogListJsonLd(siteContact = DEFAULT_SITE_CONTACT, fallback
 export function buildBlogCategoryJsonLd(
   category = {},
   siteContact = DEFAULT_SITE_CONTACT,
-  fallbackOrigin = 'https://dakv88.workers.dev',
+  fallbackOrigin = 'https://dakv88.site',
 ) {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const catUrl = `${origin}/blog/danh-muc/${encodeURIComponent(category.Slug || '')}`
@@ -844,7 +878,7 @@ export function buildBlogCategoryJsonLd(
 export function buildWarrantyJsonLd(
   siteContact = DEFAULT_SITE_CONTACT,
   faqs = [],
-  fallbackOrigin = 'https://dakv88.workers.dev',
+  fallbackOrigin = 'https://dakv88.site',
 ) {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const pageUrl = `${origin}/bao-hanh`
@@ -883,7 +917,7 @@ export function buildWarrantyJsonLd(
 export function buildContactPageJsonLd(
   siteContact = DEFAULT_SITE_CONTACT,
   faqs = [],
-  fallbackOrigin = 'https://dakv88.workers.dev',
+  fallbackOrigin = 'https://dakv88.site',
 ) {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const pageUrl = `${origin}/lien-he`
@@ -940,7 +974,7 @@ export function buildContactPageJsonLd(
 export function buildPricingJsonLd(
   siteContact = DEFAULT_SITE_CONTACT,
   faqs = [],
-  fallbackOrigin = 'https://dakv88.workers.dev',
+  fallbackOrigin = 'https://dakv88.site',
 ) {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const pageUrl = `${origin}/phi-dich-vu`
@@ -957,12 +991,132 @@ export function buildPricingJsonLd(
         '@type': 'OfferCatalog',
         name: 'Các gói phần mềm quản lý bán hàng KiotViet',
         itemListElement: [
-          { '@type': 'Offer', name: 'Gói Hỗ trợ (Bán lẻ / F&B / Làm đẹp)', price: '270000', priceCurrency: 'VND' },
-          { '@type': 'Offer', name: 'Gói Chuyên nghiệp (Bán lẻ / F&B / Làm đẹp)', price: '330000', priceCurrency: 'VND' },
-          { '@type': 'Offer', name: 'Gói Cao cấp (Bán lẻ / F&B / Làm đẹp)', price: '490000', priceCurrency: 'VND' },
-          { '@type': 'Offer', name: 'Gói Hỗ trợ Lưu trú (1–15 phòng)', price: '220000', priceCurrency: 'VND' },
-          { '@type': 'Offer', name: 'Gói Chuyên nghiệp Lưu trú (16–30 phòng)', price: '490000', priceCurrency: 'VND' },
-          { '@type': 'Offer', name: 'Gói Cao cấp Lưu trú (Không giới hạn phòng)', price: '990000', priceCurrency: 'VND' },
+          {
+            '@type': 'Offer',
+            name: 'Gói Hỗ trợ (Bán lẻ / F&B / Làm đẹp)',
+            url: siteContact.trialLink || pageUrl,
+            availability: 'https://schema.org/InStock',
+            price: '270000',
+            priceCurrency: 'VND',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: '270000',
+              priceCurrency: 'VND',
+              unitCode: 'MON',
+              unitText: 'tháng',
+            },
+            itemOffered: {
+              '@type': 'SoftwareApplication',
+              name: 'Phần mềm quản lý bán hàng KiotViet — Gói Hỗ trợ',
+              applicationCategory: 'BusinessApplication',
+              operatingSystem: 'Web, iOS, Android, Windows',
+            },
+          },
+          {
+            '@type': 'Offer',
+            name: 'Gói Chuyên nghiệp (Bán lẻ / F&B / Làm đẹp)',
+            url: siteContact.trialLink || pageUrl,
+            availability: 'https://schema.org/InStock',
+            price: '330000',
+            priceCurrency: 'VND',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: '330000',
+              priceCurrency: 'VND',
+              unitCode: 'MON',
+              unitText: 'tháng',
+            },
+            itemOffered: {
+              '@type': 'SoftwareApplication',
+              name: 'Phần mềm quản lý bán hàng KiotViet — Gói Chuyên nghiệp',
+              applicationCategory: 'BusinessApplication',
+              operatingSystem: 'Web, iOS, Android, Windows',
+            },
+          },
+          {
+            '@type': 'Offer',
+            name: 'Gói Cao cấp (Bán lẻ / F&B / Làm đẹp)',
+            url: siteContact.trialLink || pageUrl,
+            availability: 'https://schema.org/InStock',
+            price: '490000',
+            priceCurrency: 'VND',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: '490000',
+              priceCurrency: 'VND',
+              unitCode: 'MON',
+              unitText: 'tháng',
+            },
+            itemOffered: {
+              '@type': 'SoftwareApplication',
+              name: 'Phần mềm quản lý bán hàng KiotViet — Gói Cao cấp',
+              applicationCategory: 'BusinessApplication',
+              operatingSystem: 'Web, iOS, Android, Windows',
+            },
+          },
+          {
+            '@type': 'Offer',
+            name: 'Gói Hỗ trợ Lưu trú (1–15 phòng)',
+            url: siteContact.trialLink || pageUrl,
+            availability: 'https://schema.org/InStock',
+            price: '220000',
+            priceCurrency: 'VND',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: '220000',
+              priceCurrency: 'VND',
+              unitCode: 'MON',
+              unitText: 'tháng',
+            },
+            itemOffered: {
+              '@type': 'SoftwareApplication',
+              name: 'Phần mềm quản lý khách sạn KiotViet — Gói Hỗ trợ',
+              applicationCategory: 'BusinessApplication',
+              operatingSystem: 'Web, iOS, Android, Windows',
+            },
+          },
+          {
+            '@type': 'Offer',
+            name: 'Gói Chuyên nghiệp Lưu trú (16–30 phòng)',
+            url: siteContact.trialLink || pageUrl,
+            availability: 'https://schema.org/InStock',
+            price: '490000',
+            priceCurrency: 'VND',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: '490000',
+              priceCurrency: 'VND',
+              unitCode: 'MON',
+              unitText: 'tháng',
+            },
+            itemOffered: {
+              '@type': 'SoftwareApplication',
+              name: 'Phần mềm quản lý khách sạn KiotViet — Gói Chuyên nghiệp',
+              applicationCategory: 'BusinessApplication',
+              operatingSystem: 'Web, iOS, Android, Windows',
+            },
+          },
+          {
+            '@type': 'Offer',
+            name: 'Gói Cao cấp Lưu trú (Không giới hạn phòng)',
+            url: siteContact.trialLink || pageUrl,
+            availability: 'https://schema.org/InStock',
+            price: '990000',
+            priceCurrency: 'VND',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: '990000',
+              priceCurrency: 'VND',
+              unitCode: 'MON',
+              unitText: 'tháng',
+            },
+            itemOffered: {
+              '@type': 'SoftwareApplication',
+              name: 'Phần mềm quản lý khách sạn KiotViet — Gói Cao cấp',
+              applicationCategory: 'BusinessApplication',
+              operatingSystem: 'Web, iOS, Android, Windows',
+            },
+          },
         ],
       },
     },
@@ -991,7 +1145,7 @@ export function buildPricingJsonLd(
 export function buildIndustriesJsonLd(
   siteContact = DEFAULT_SITE_CONTACT,
   faqs = [],
-  fallbackOrigin = 'https://dakv88.workers.dev',
+  fallbackOrigin = 'https://dakv88.site',
 ) {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const pageUrl = `${origin}/nganh-hang`
@@ -1029,7 +1183,7 @@ export function buildIndustriesJsonLd(
 
 export function buildFeedJsonLd(
   siteContact = DEFAULT_SITE_CONTACT,
-  fallbackOrigin = 'https://dakv88.workers.dev',
+  fallbackOrigin = 'https://dakv88.site',
 ) {
   const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
   const pageUrl = `${origin}/bang-tin`
@@ -1049,6 +1203,60 @@ export function buildFeedJsonLd(
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: siteContact.brandName, item: origin },
           { '@type': 'ListItem', position: 2, name: 'Bảng tin & Feedback', item: pageUrl },
+        ],
+      },
+    ],
+  }
+}
+
+export function buildFeedPostJsonLd(
+  post = {},
+  siteContact = DEFAULT_SITE_CONTACT,
+  fallbackOrigin = 'https://dakv88.site',
+) {
+  const origin = resolveSiteOrigin(siteContact, fallbackOrigin)
+  const id = String(post?.ID || '').trim()
+  const postUrl = `${origin}/bang-tin/${encodeURIComponent(id)}`
+  const headline = String(post?.Title || post?.Customer_Name || `Feedback khách hàng KiotViet | ${siteContact.brandName}`).trim()
+  const bodyText = String(post?.Content || headline).trim()
+  const images = Array.isArray(post?.Images)
+    ? post.Images.map((u) => toAbsoluteUrl(u, origin)).filter(Boolean)
+    : []
+  const publishedIso = new Date(post?.Created_at || Date.now()).toISOString()
+  const modifiedIso = new Date(post?.Updated_at || post?.Created_at || Date.now()).toISOString()
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'SocialMediaPosting',
+        '@id': `${postUrl}#post`,
+        url: postUrl,
+        headline,
+        articleBody: bodyText,
+        ...(images.length ? { image: images } : {}),
+        datePublished: publishedIso,
+        dateModified: modifiedIso,
+        inLanguage: 'vi-VN',
+        author: {
+          '@type': 'Person',
+          '@id': `${origin}/#person`,
+          name: siteContact.fullName,
+          url: `${origin}/lien-he`,
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: `${siteContact.brandName} — ${siteContact.fullName}`,
+          url: origin,
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${postUrl}#breadcrumb`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: siteContact.brandName, item: origin },
+          { '@type': 'ListItem', position: 2, name: 'Bảng tin & Feedback', item: `${origin}/bang-tin` },
+          { '@type': 'ListItem', position: 3, name: headline, item: postUrl },
         ],
       },
     ],

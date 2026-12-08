@@ -85,7 +85,7 @@ watchEffect(() => {
   const c = siteContact.value
   const origin = resolveSiteOrigin(
     c,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   )
   const p = post.value
   if (p) {
@@ -154,7 +154,7 @@ onMounted(async () => {
           >
             {{ post.Category_Name }}
           </RouterLink>
-          <h1>{{ post.Title }}</h1>
+          <h1 class="article-h1">{{ post.Title }}</h1>
           <div class="article-meta">
             <span><i class="far fa-user"></i> {{ post.Author }}</span>
             <span v-if="post.Updated_at || post.Published_at">

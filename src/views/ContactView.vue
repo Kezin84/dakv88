@@ -36,7 +36,7 @@ watchEffect(() => {
   const c = siteContact.value
   const origin = resolveSiteOrigin(
     c,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   )
   applyPageSeo({
     title: c.contactPageTitle,

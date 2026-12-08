@@ -38,6 +38,8 @@ export declare function stripHtmlToText(html?: string): string
 export declare function countWords(html?: string): number
 export declare function estimateReadingMinutes(html?: string): number
 export declare function buildAutoExcerpt(html?: string, maxLen?: number): string
+export declare function fitSeoTitle(raw?: string, maxLen?: number): string
+export declare function fitSeoDescription(raw?: string, maxLen?: number): string
 export declare function sanitizeBlogHtml(html?: string): string
 export declare function extractTocAndInjectHeadingIds(
   html?: string,
@@ -149,6 +151,11 @@ export declare function buildIndustriesJsonLd(
   fallbackOrigin?: string,
 ): Record<string, unknown>
 export declare function buildFeedJsonLd(
+  siteContact?: unknown,
+  fallbackOrigin?: string,
+): Record<string, unknown>
+export declare function buildFeedPostJsonLd(
+  post?: unknown,
   siteContact?: unknown,
   fallbackOrigin?: string,
 ): Record<string, unknown>

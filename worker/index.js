@@ -6,6 +6,8 @@ import {
 import {
   escapeHtml,
   buildAutoExcerpt,
+  fitSeoTitle,
+  fitSeoDescription,
   normalizeBlogCategory,
   normalizeBlogPost,
   compareBlogPosts,
@@ -20,6 +22,7 @@ import {
   buildPricingJsonLd,
   buildIndustriesJsonLd,
   buildFeedJsonLd,
+  buildFeedPostJsonLd,
   toRobotsMetaContent,
   toAbsoluteUrl,
 } from '../src/utils/blogSeo.js'
@@ -305,40 +308,40 @@ function buildFeedSitemapResponse(feedPosts, origin) {
 }
 
 function buildRobotsTxtResponse(origin) {
-  const txt = [
-    'User-agent: *',
+  const aiBots = [
+    'OAI-SearchBot',
+    'ChatGPT-User',
+    'GPTBot',
+    'PerplexityBot',
+    'Perplexity-User',
+    'ClaudeBot',
+    'Claude-SearchBot',
+    'anthropic-ai',
+    'Google-Extended',
+    'Applebot-Extended',
+    'Meta-ExternalAgent',
+    'Amazonbot',
+  ]
+  const commonDisallow = [
     'Allow: /',
     'Disallow: /admin',
+    'Disallow: /admin/',
     'Disallow: /login',
     'Disallow: /api/',
+    'Disallow: /blog?q=*',
+    'Disallow: /blog?cat=*',
+  ]
+  const lines = [
+    `# DAKV88 — KiotViet (${origin}) — SEO, GEO & AEO Crawling Rules`,
+    `# AI Knowledge Bases: ${origin}/llms.txt & ${origin}/llms-full.txt`,
     '',
-    '# Explicit allow for AI Search & Citation Crawlers (GEO)',
-    'User-agent: OAI-SearchBot',
-    'Allow: /',
-    'User-agent: ChatGPT-User',
-    'Allow: /',
-    'User-agent: GPTBot',
-    'Allow: /',
-    'User-agent: PerplexityBot',
-    'Allow: /',
-    'User-agent: Perplexity-User',
-    'Allow: /',
-    'User-agent: ClaudeBot',
-    'Allow: /',
-    'User-agent: Claude-SearchBot',
-    'Allow: /',
-    'User-agent: anthropic-ai',
-    'Allow: /',
-    'User-agent: Google-Extended',
-    'Allow: /',
-    'User-agent: Applebot-Extended',
-    'Allow: /',
-    '',
-    `Sitemap: ${origin}/sitemap_index.xml`,
-    '',
-  ].join('\n')
+  ]
+  for (const bot of aiBots) {
+    lines.push(`User-agent: ${bot}`, ...commonDisallow, '')
+  }
+  lines.push('User-agent: *', ...commonDisallow, '', `Sitemap: ${origin}/sitemap_index.xml`, '')
 
-  return new Response(txt, {
+  return new Response(lines.join('\n'), {
     status: 200,
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
@@ -741,13 +744,13 @@ function buildBlogDetailSsrBody(post, siteContact, origin) {
       ? ` / <a href="${escapeHtml(`${origin}/blog/danh-muc/${encodeURIComponent(post.Category_Slug)}`)}">${escapeHtml(post.Category_Name)}</a>`
       : '') +
     `</nav>` +
-    `<h1>${escapeHtml(post.Title)}</h1>` +
+    `<h1 class="article-h1">${escapeHtml(post.Title)}</h1>` +
     (post.Excerpt ? `<p>${escapeHtml(post.Excerpt)}</p>` : '') +
     (post.Featured_Image
       ? `<img src="${escapeHtml(toAbsoluteUrl(post.Featured_Image, origin))}" alt="${escapeHtml(post.Featured_Alt || post.Title)}" />`
       : '') +
     tocHtml +
-    html +
+    `<div class="article-content">${html}</div>` +
     faqHtml +
     refsHtml +
     `<section><h2>Tác giả: ${escapeHtml(post.Author)}</h2>` +
@@ -758,6 +761,14 @@ function buildBlogDetailSsrBody(post, siteContact, origin) {
   )
 }
 
+const STATIC_ASSET_EXT_RE =
+  /\.(?:js|mjs|cjs|css|map|png|jpe?g|webp|gif|svg|ico|avif|woff2?|ttf|eot|otf|json|xml|txt|pdf|xlsx?|csv|mp4|webm|mp3|wav|webmanifest)$/i
+
+async function fetchSpaIndexHtml(origin, env) {
+  const indexUrl = new URL('/index.html', origin)
+  return env.ASSETS.fetch(new Request(indexUrl.toString(), { method: 'GET' }))
+}
+
 function withSecurityHeaders(response, extraHeaders = {}, overrideStatus = null) {
   const headers = new Headers(response.headers)
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
@@ -765,7 +776,7 @@ function withSecurityHeaders(response, extraHeaders = {}, overrideStatus = null)
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
   for (const [k, v] of Object.entries(extraHeaders)) {
-    headers.set(k, v)
+    if (v !== undefined && v !== null && v !== '') headers.set(k, String(v))
   }
   return new Response(response.body, {
     status: overrideStatus || response.status,
@@ -774,10 +785,25 @@ function withSecurityHeaders(response, extraHeaders = {}, overrideStatus = null)
   })
 }
 
-async function rewriteHtmlPage(response, seo, overrideStatus = null) {
+async function rewriteHtmlPage(response, seo, overrideStatus = null, extraHeaders = {}) {
+  const effectiveRobots = seo.robots || 'index, follow, max-image-preview:large, max-snippet:-1'
+  const mergedHeaders = { ...extraHeaders }
+  if (overrideStatus === 404 || String(effectiveRobots).toLowerCase().includes('noindex')) {
+    mergedHeaders['X-Robots-Tag'] = 'noindex, nofollow'
+  }
   const jsonLdScript = seo.jsonLd
     ? `<script id="dakv88-seo-jsonld" type="application/ld+json">${JSON.stringify(seo.jsonLd).replace(/</g, '\\u003c')}</script>`
     : ''
+  const articleMetaTags = [
+    seo.articlePublishedTime
+      ? `<meta property="article:published_time" content="${escapeHtml(seo.articlePublishedTime)}" />`
+      : '',
+    seo.articleModifiedTime
+      ? `<meta property="article:modified_time" content="${escapeHtml(seo.articleModifiedTime)}" />`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n    ')
 
   if (typeof HTMLRewriter !== 'undefined') {
     let rewriter = new HTMLRewriter()
@@ -789,14 +815,21 @@ async function rewriteHtmlPage(response, seo, overrideStatus = null) {
       })
       .on('meta[name="robots"]', {
         element(el) {
-          el.setAttribute(
-            'content',
-            seo.robots || 'index, follow, max-image-preview:large, max-snippet:-1',
-          )
+          el.setAttribute('content', effectiveRobots)
         },
       })
       .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', seo.canonical) } })
-      .on('meta[property="og:type"]', { element(el) { el.setAttribute('content', seo.ogType || 'website') } })
+      .on('link[rel="alternate"][type="text/plain"]', {
+        element(el) {
+          if (seo.origin) el.setAttribute('href', `${seo.origin}/llms.txt`)
+        },
+      })
+      .on('meta[property="og:type"]', {
+        element(el) {
+          el.setAttribute('content', seo.ogType || 'website')
+          if (articleMetaTags) el.after(`\n    ${articleMetaTags}`, { html: true })
+        },
+      })
       .on('meta[property="og:title"]', { element(el) { el.setAttribute('content', seo.title) } })
       .on('meta[property="og:description"]', { element(el) { el.setAttribute('content', seo.description) } })
       .on('meta[property="og:url"]', { element(el) { el.setAttribute('content', seo.canonical) } })
@@ -825,14 +858,18 @@ async function rewriteHtmlPage(response, seo, overrideStatus = null) {
       })
     }
 
-    return withSecurityHeaders(rewriter.transform(response), {}, overrideStatus)
+    return withSecurityHeaders(rewriter.transform(response), mergedHeaders, overrideStatus)
   }
 
   // Fallback for Node test environments where global HTMLRewriter is absent
   let html = await response.text()
   html = html.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, `<title id="page-title">${escapeHtml(seo.title)}</title>`)
   html = html.replace(/<meta\s+name="description"[^>]*>/i, `<meta name="description" content="${escapeHtml(seo.description)}" />`)
+  html = html.replace(/<meta\s+name="robots"[^>]*>/i, `<meta name="robots" content="${escapeHtml(effectiveRobots)}" />`)
   html = html.replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${escapeHtml(seo.canonical)}" />`)
+  if (articleMetaTags) {
+    html = html.replace(/<\/head>/i, `    ${articleMetaTags}\n  </head>`)
+  }
   if (jsonLdScript) {
     html = html.replace(/<\/head>/i, `  ${jsonLdScript}\n</head>`)
   }
@@ -844,119 +881,169 @@ async function rewriteHtmlPage(response, seo, overrideStatus = null) {
       status: overrideStatus || response.status,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     }),
+    mergedHeaders,
   )
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url)
+async function handleRequest(request, env) {
+  const url = new URL(request.url)
+  const isLocalHost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  const isStagingHost = /\.(?:workers\.dev|pages\.dev)$/i.test(url.hostname)
 
-    // Consolidate www. -> root HTTPS for custom domains (ignore localhost / workers.dev)
-    if (
-      request.method === 'GET' &&
-      url.hostname.startsWith('www.') &&
-      !url.hostname.endsWith('.workers.dev') &&
-      url.hostname !== 'localhost'
-    ) {
-      const target = new URL(url.pathname + url.search, `https://${url.hostname.slice(4)}`)
-      return Response.redirect(target.toString(), 301)
-    }
+  // Enforce HTTPS + root domain (remove www.) on custom domains
+  if (
+    !isLocalHost &&
+    !isStagingHost &&
+    (url.protocol === 'http:' || url.hostname.startsWith('www.'))
+  ) {
+    const cleanHost = url.hostname.replace(/^www\./i, '')
+    const target = new URL(url.pathname + url.search, `https://${cleanHost}`)
+    return Response.redirect(target.toString(), 301)
+  }
 
-    const pathname = url.pathname.replace(/\/+$/, '') || '/'
-    const forceRefresh = url.searchParams.has('refresh')
+  const pathname = url.pathname.replace(/\/+$/, '') || '/'
+  const forceRefresh = url.searchParams.has('refresh')
 
-    // Signed Cloudinary Upload API (/api/cloudinary-sign)
-    if (pathname === '/api/cloudinary-sign') {
-      return handleCloudinarySignRequest(request, env)
-    }
+  // Signed Cloudinary Upload API (/api/cloudinary-sign)
+  if (pathname === '/api/cloudinary-sign') {
+    return handleCloudinarySignRequest(request, env)
+  }
 
-    // Permanent redirect /bang-gia -> /phi-dich-vu
-    if (pathname === '/bang-gia') {
-      return Response.redirect(`${url.origin}/phi-dich-vu${url.search}`, 301)
-    }
+  // Permanent redirect /bang-gia -> /phi-dich-vu
+  if (pathname === '/bang-gia') {
+    return Response.redirect(`${url.origin}/phi-dich-vu${url.search}`, 301)
+  }
 
-    // Dynamic Robots.txt
-    if (pathname === '/robots.txt') {
-      const { siteContact } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildRobotsTxtResponse(origin)
-    }
+  // Dynamic Robots.txt
+  if (pathname === '/robots.txt') {
+    const { siteContact } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildRobotsTxtResponse(origin)
+  }
 
-    // Dynamic Sitemaps
-    if (pathname === '/sitemap.xml' || pathname === '/sitemap_index.xml') {
-      const { siteContact } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildSitemapIndexResponse(origin)
-    }
-    if (pathname === '/page-sitemap.xml') {
-      const { siteContact } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildPageSitemapResponse(siteContact, origin)
-    }
-    if (pathname === '/category-sitemap.xml') {
-      const { siteContact, posts } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildCategorySitemapResponse(posts, origin)
-    }
-    if (pathname === '/post-sitemap.xml') {
-      const { siteContact, posts } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildPostSitemapResponse(posts, origin)
-    }
-    if (pathname === '/feed-sitemap.xml') {
-      const { siteContact, feedPosts } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildFeedSitemapResponse(feedPosts, origin)
-    }
+  // Dynamic Sitemaps
+  if (pathname === '/sitemap.xml' || pathname === '/sitemap_index.xml') {
+    const { siteContact } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildSitemapIndexResponse(origin)
+  }
+  if (pathname === '/page-sitemap.xml') {
+    const { siteContact } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildPageSitemapResponse(siteContact, origin)
+  }
+  if (pathname === '/category-sitemap.xml') {
+    const { siteContact, posts } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildCategorySitemapResponse(posts, origin)
+  }
+  if (pathname === '/post-sitemap.xml') {
+    const { siteContact, posts } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildPostSitemapResponse(posts, origin)
+  }
+  if (pathname === '/feed-sitemap.xml') {
+    const { siteContact, feedPosts } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildFeedSitemapResponse(feedPosts, origin)
+  }
 
-    // Dynamic GEO /llms.txt & /llms-full.txt
-    if (pathname === '/llms.txt' || pathname === '/llms-full.txt') {
-      const { siteContact, categories, posts } = await getLiveSiteBundle(forceRefresh)
-      const origin = resolveSiteOrigin(siteContact, url.origin)
-      return buildDynamicLlmsTxtResponse(siteContact, categories, posts, origin, {
-        full: pathname === '/llms-full.txt',
+  // Dynamic GEO /llms.txt & /llms-full.txt
+  if (pathname === '/llms.txt' || pathname === '/llms-full.txt') {
+    const { siteContact, categories, posts } = await getLiveSiteBundle(forceRefresh)
+    const origin = resolveSiteOrigin(siteContact, url.origin)
+    return buildDynamicLlmsTxtResponse(siteContact, categories, posts, origin, {
+      full: pathname === '/llms-full.txt',
+    })
+  }
+
+  if (!env?.ASSETS) {
+    return new Response('Assets binding unavailable', { status: 500 })
+  }
+
+  // Serve real static files directly (except root '/' which always receives dynamic SSR)
+  if (pathname !== '/') {
+    const directAsset = await env.ASSETS.fetch(request)
+    const directCt = String(directAsset.headers.get('Content-Type') || '').toLowerCase()
+    if (directAsset.ok && !directCt.includes('text/html')) {
+      return withSecurityHeaders(directAsset)
+    }
+    if (STATIC_ASSET_EXT_RE.test(pathname)) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+        },
       })
     }
+  }
 
-    if (!env?.ASSETS) {
-      return new Response('Assets binding unavailable', { status: 500 })
-    }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405 })
+  }
 
-    const assetRes = await env.ASSETS.fetch(request)
-    const contentType = String(assetRes.headers.get('Content-Type') || '')
+  const assetRes = await fetchSpaIndexHtml(url.origin, env)
+  const contentType = String(assetRes.headers.get('Content-Type') || '')
+  if (!assetRes.ok || !contentType.includes('text/html')) {
+    return withSecurityHeaders(assetRes)
+  }
 
-    if (request.method !== 'GET' || !contentType.includes('text/html')) {
-      return withSecurityHeaders(assetRes)
-    }
+  const { siteContact, categories, posts, feedPosts } = await getLiveSiteBundle(forceRefresh)
+  const origin = resolveSiteOrigin(siteContact, url.origin)
+  const stagingHeaders =
+    isStagingHost && siteContact.siteUrl && !STAGING_URL_IS_SAME(url.origin, siteContact.siteUrl)
+      ? { 'X-Robots-Tag': 'noindex, nofollow' }
+      : {}
 
-    // Admin & Login routes: serve SPA with explicit noindex header
-    if (pathname === '/login' || pathname === '/admin' || pathname.startsWith('/admin/')) {
-      return withSecurityHeaders(assetRes, { 'X-Robots-Tag': 'noindex, nofollow' })
-    }
+  // Admin & Login routes: serve SPA with BOTH meta robots noindex AND X-Robots-Tag noindex
+  if (pathname === '/login' || pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: `Quản trị hệ thống | ${siteContact.brandName}`,
+        description: `Khu vực quản trị nội bộ ${siteContact.brandName}.`,
+        canonical: `${origin}${pathname}`,
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+      },
+      200,
+      { 'X-Robots-Tag': 'noindex, nofollow' },
+    )
+  }
 
-    const { siteContact, categories, posts, feedPosts } = await getLiveSiteBundle(forceRefresh)
-    const origin = resolveSiteOrigin(siteContact, url.origin)
-
-    // Homepage SSR SEO + Entity Graph
-    if (pathname === '/') {
-      return rewriteHtmlPage(assetRes, {
-        title: siteContact.seoHomeTitle,
-        description: siteContact.seoHomeDescription,
+  // Homepage SSR SEO + Entity Graph
+  if (pathname === '/') {
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(siteContact.seoHomeTitle, 60),
+        description: fitSeoDescription(siteContact.seoHomeDescription, 160),
         keywords: siteContact.seoHomeKeywords,
         canonical: `${origin}/`,
         ogType: 'website',
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildHomeJsonLd(siteContact, origin),
         ssrHtml: buildHomeSsrBody(siteContact, posts, origin),
-      })
-    }
+      },
+      null,
+      stagingHeaders,
+    )
+  }
 
-    // Industries Page SSR SEO (/nganh-hang)
-    if (pathname === '/nganh-hang') {
-      return rewriteHtmlPage(assetRes, {
-        title: `Giải Pháp Phần Mềm KiotViet Theo Ngành Hàng | ${siteContact.brandName}`,
-        description:
-          'Khám phá giải pháp phần mềm quản lý bán hàng KiotViet chuyên biệt cho 4 nhóm ngành (32 lĩnh vực): Bán buôn – Bán lẻ, Ăn uống F&B, Sức khỏe – Làm đẹp và Khách sạn – Lưu trú.',
+  // Industries Page SSR SEO (/nganh-hang)
+  if (pathname === '/nganh-hang') {
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(`Giải Pháp Phần Mềm KiotViet Theo Ngành Hàng | ${siteContact.brandName}`, 60),
+        description: fitSeoDescription(
+          'Giải pháp phần mềm quản lý bán hàng KiotViet chuyên biệt cho 4 nhóm ngành (32 lĩnh vực): Bán lẻ, F&B, Làm đẹp và Khách sạn – Lưu trú.',
+          160,
+        ),
         keywords:
           'ngành hàng kiotviet, phần mềm kiotviet bán lẻ, kiotviet fnb nhà hàng cafe, kiotviet spa salon, kiotviet khách sạn homestay',
         canonical: `${origin}/nganh-hang`,
@@ -964,15 +1051,23 @@ export default {
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildIndustriesJsonLd(siteContact, INDUSTRIES_FAQS, origin),
         ssrHtml: buildIndustriesSsrBody(siteContact, origin),
-      })
-    }
+      },
+      null,
+      stagingHeaders,
+    )
+  }
 
-    // Pricing Page SSR SEO (/phi-dich-vu)
-    if (pathname === '/phi-dich-vu') {
-      return rewriteHtmlPage(assetRes, {
-        title: `Bảng Phí Dịch Vụ Phần Mềm KiotViet Mới Nhất | ${siteContact.brandName}`,
-        description:
-          'Bảng phí dịch vụ KiotViet chính thức cho Bán lẻ, Ăn uống F&B, Làm đẹp và Lưu trú từ 220.000đ – 270.000đ/tháng. Tặng Hóa đơn điện tử miễn phí, Chữ ký số & Kế toán hộ kinh doanh.',
+  // Pricing Page SSR SEO (/phi-dich-vu)
+  if (pathname === '/phi-dich-vu') {
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(`Bảng Phí Dịch Vụ Phần Mềm KiotViet Mới Nhất | ${siteContact.brandName}`, 60),
+        description: fitSeoDescription(
+          'Bảng phí dịch vụ KiotViet chính thức cho Bán lẻ, F&B, Làm đẹp và Lưu trú từ 220.000đ/tháng. Tặng Hóa đơn điện tử, Chữ ký số & Kế toán.',
+          160,
+        ),
         keywords:
           'phí dịch vụ kiotviet, bảng giá kiotviet, giá phần mềm kiotviet, gói hỗ trợ kiotviet, gói chuyên nghiệp kiotviet, hóa đơn điện tử kiotviet miễn phí',
         canonical: `${origin}/phi-dich-vu`,
@@ -980,162 +1075,293 @@ export default {
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildPricingJsonLd(siteContact, PRICING_FAQS, origin),
         ssrHtml: buildPricingSsrBody(siteContact, origin),
-      })
-    }
+      },
+      null,
+      stagingHeaders,
+    )
+  }
 
-    // Warranty Page SSR SEO (/bao-hanh)
-    if (pathname === '/bao-hanh') {
-      const warrantyFaqs = [
-        {
-          q: 'Phần mềm KiotViet có được bảo hành và cập nhật tính năng mới miễn phí không?',
-          a: `Có. Trong suốt thời gian sử dụng KiotViet, khách hàng được cập nhật tính năng mới, sao lưu cloud an toàn và hỗ trợ kỹ thuật ${siteContact.workHours} qua hotline ${siteContact.phoneDisplay}.`,
-        },
-        {
-          q: 'Thiết bị phần cứng POS bảo hành như thế nào?',
-          a: 'Thiết bị phần cứng chính hãng được bảo hành theo tiêu chuẩn nhà sản xuất (thường 12 tháng lỗi kỹ thuật), hỗ trợ cài driver và kiểm tra lỗi từ xa ngay trong ngày.',
-        },
-        {
-          q: 'Khách hàng ở tỉnh hoặc nước ngoài có được hỗ trợ kỹ thuật không?',
-          a: `Có. ${siteContact.brandName} hỗ trợ từ xa 24/24 qua UltraViewer, AnyDesk, TeamViewer, Zalo và Telegram toàn quốc và nước ngoài.`,
-        },
-      ]
-      return rewriteHtmlPage(assetRes, {
-        title: siteContact.warrantyTitle,
-        description: siteContact.warrantyDescription,
+  // Warranty Page SSR SEO (/bao-hanh)
+  if (pathname === '/bao-hanh') {
+    const warrantyFaqs = [
+      {
+        q: 'Phần mềm KiotViet có được bảo hành và cập nhật tính năng mới miễn phí không?',
+        a: `Có. Trong suốt thời gian sử dụng KiotViet, khách hàng được cập nhật tính năng mới, sao lưu cloud an toàn và hỗ trợ kỹ thuật ${siteContact.workHours} qua hotline ${siteContact.phoneDisplay}.`,
+      },
+      {
+        q: 'Thiết bị phần cứng POS bảo hành như thế nào?',
+        a: 'Thiết bị phần cứng chính hãng được bảo hành theo tiêu chuẩn nhà sản xuất (thường 12 tháng lỗi kỹ thuật), hỗ trợ cài driver và kiểm tra lỗi từ xa ngay trong ngày.',
+      },
+      {
+        q: 'Khách hàng ở tỉnh hoặc nước ngoài có được hỗ trợ kỹ thuật không?',
+        a: `Có. ${siteContact.brandName} hỗ trợ từ xa 24/24 qua UltraViewer, AnyDesk, TeamViewer, Zalo và Telegram toàn quốc và nước ngoài.`,
+      },
+    ]
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(siteContact.warrantyTitle, 60),
+        description: fitSeoDescription(siteContact.warrantyDescription, 160),
         keywords: 'bảo hành kiotviet, hỗ trợ kỹ thuật kiotviet, bảo hành máy pos kiotviet, dakv88 bảo hành',
         canonical: `${origin}/bao-hanh`,
         ogType: 'website',
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildWarrantyJsonLd(siteContact, warrantyFaqs, origin),
         ssrHtml: buildWarrantySsrBody(siteContact, warrantyFaqs, origin),
-      })
-    }
+      },
+      null,
+      stagingHeaders,
+    )
+  }
 
-    // Contact Entity Page SSR SEO (/lien-he)
-    if (pathname === '/lien-he') {
-      const contactFaqs = [
-        {
-          q: `Làm sao liên hệ nhanh nhất với ${siteContact.fullName} (${siteContact.brandName})?`,
-          a: `Gọi trực tiếp hoặc nhắn Zalo ${siteContact.phoneDisplay}, nhắn Telegram chính chủ hoặc chọn các kênh mạng xã hội chính thức trên trang Liên hệ để được hỗ trợ ${siteContact.workHours}.`,
-        },
-        {
-          q: 'Khách hàng ở tỉnh xa hoặc nước ngoài có được tư vấn cài đặt không?',
-          a: `Có. ${siteContact.brandName} hỗ trợ ${siteContact.supportScope}, tư vấn gói phù hợp và cài đặt trực tuyến 1-1.`,
-        },
-      ]
-      return rewriteHtmlPage(assetRes, {
-        title: siteContact.contactPageTitle,
-        description: siteContact.contactPageDescription,
+  // Contact Entity Page SSR SEO (/lien-he)
+  if (pathname === '/lien-he') {
+    const contactFaqs = [
+      {
+        q: `Làm sao liên hệ nhanh nhất với ${siteContact.fullName} (${siteContact.brandName})?`,
+        a: `Gọi trực tiếp hoặc nhắn Zalo ${siteContact.phoneDisplay}, nhắn Telegram chính chủ hoặc chọn các kênh mạng xã hội chính thức trên trang Liên hệ để được hỗ trợ ${siteContact.workHours}.`,
+      },
+      {
+        q: 'Khách hàng ở tỉnh xa hoặc nước ngoài có được tư vấn cài đặt không?',
+        a: `Có. ${siteContact.brandName} hỗ trợ ${siteContact.supportScope}, tư vấn gói phù hợp và cài đặt trực tuyến 1-1.`,
+      },
+    ]
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(siteContact.contactPageTitle, 60),
+        description: fitSeoDescription(siteContact.contactPageDescription, 160),
         keywords: 'liên hệ dakv88, liên hệ kiotviet, nguyễn võ đình anh kiotviet, hotline tư vấn kiotviet',
         canonical: `${origin}/lien-he`,
         ogType: 'website',
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildContactPageJsonLd(siteContact, contactFaqs, origin),
         ssrHtml: buildContactSsrBody(siteContact, contactFaqs, origin),
-      })
-    }
+      },
+      null,
+      stagingHeaders,
+    )
+  }
 
-    // News Feed / Feedback SSR SEO (/bang-tin & /bang-tin/:postId)
-    if (pathname === '/bang-tin' || pathname.startsWith('/bang-tin/')) {
-      const postId = pathname.startsWith('/bang-tin/')
-        ? decodeURIComponent(pathname.slice('/bang-tin/'.length)).split('/')[0].trim()
-        : ''
-      const focused = postId ? (feedPosts || []).find((p) => p.ID === postId) : null
+  // News Feed / Feedback SSR SEO (/bang-tin & /bang-tin/:postId)
+  if (pathname === '/bang-tin' || pathname.startsWith('/bang-tin/')) {
+    const postId = pathname.startsWith('/bang-tin/')
+      ? decodeURIComponent(pathname.slice('/bang-tin/'.length)).split('/')[0].trim()
+      : ''
+    if (postId) {
+      const focused = (feedPosts || []).find((p) => p.ID === postId)
       if (focused) {
         const firstImg = Array.isArray(focused.Images) && focused.Images[0] ? focused.Images[0] : ''
-        const desc = String(focused.Content || focused.Title || '').slice(0, 160)
-        return rewriteHtmlPage(assetRes, {
-          title: `${focused.Title || 'Feedback & Hỗ trợ khách hàng'} | Bảng tin ${siteContact.brandName}`,
-          description: desc || `Hình ảnh hỗ trợ & feedback khách hàng KiotViet từ ${siteContact.brandName}.`,
-          canonical: `${origin}/bang-tin/${encodeURIComponent(focused.ID)}`,
-          ogType: 'article',
-          image: toAbsoluteUrl(firstImg || siteContact.shareImage || '/sections/sec-1.jpg', origin),
-          jsonLd: buildFeedJsonLd(siteContact, origin),
-          ssrHtml: buildFeedSsrBody(siteContact, feedPosts, origin, focused),
-        })
+        const desc = fitSeoDescription(
+          focused.Content || focused.Title || `Hình ảnh hỗ trợ & feedback khách hàng KiotViet từ ${siteContact.brandName}.`,
+          160,
+        )
+        const publishedIso = new Date(focused.Created_at || Date.now()).toISOString()
+        const modifiedIso = new Date(focused.Updated_at || focused.Created_at || Date.now()).toISOString()
+        return rewriteHtmlPage(
+          assetRes,
+          {
+            origin,
+            title: fitSeoTitle(
+              `${focused.Title || 'Feedback & Hỗ trợ khách hàng'} | ${siteContact.brandName}`,
+              60,
+            ),
+            description: desc,
+            canonical: `${origin}/bang-tin/${encodeURIComponent(focused.ID)}`,
+            ogType: 'article',
+            articlePublishedTime: publishedIso,
+            articleModifiedTime: modifiedIso,
+            image: toAbsoluteUrl(firstImg || siteContact.shareImage || '/sections/sec-1.jpg', origin),
+            jsonLd: buildFeedPostJsonLd(focused, siteContact, origin),
+            ssrHtml: buildFeedSsrBody(siteContact, feedPosts, origin, focused),
+          },
+          null,
+          stagingHeaders,
+        )
       }
-      return rewriteHtmlPage(assetRes, {
-        title: `Bảng Tin, Ảnh Hỗ Trợ & Feedback Khách Hàng | ${siteContact.brandName}`,
-        description: `Hình ảnh lắp đặt KiotViet thực tế, feedback từ chủ shop và tin tức ưu đãi mới nhất từ ${siteContact.fullName} (${siteContact.brandName}).`,
+      return rewriteHtmlPage(
+        assetRes,
+        {
+          origin,
+          title: `Không tìm thấy bài bảng tin | ${siteContact.brandName}`,
+          description: `Bài viết bảng tin không tồn tại trên ${siteContact.brandName}.`,
+          canonical: `${origin}/bang-tin`,
+          robots: 'noindex, nofollow',
+          ssrHtml: `<div class="seo-ssr-shell"><main><h1>Không tìm thấy bài bảng tin</h1><p><a href="${escapeHtml(`${origin}/bang-tin`)}">Quay lại Bảng tin &amp; Feedback</a></p></main></div>`,
+        },
+        404,
+      )
+    }
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(`Bảng Tin, Ảnh Hỗ Trợ & Feedback Khách Hàng | ${siteContact.brandName}`, 60),
+        description: fitSeoDescription(
+          `Hình ảnh lắp đặt KiotViet thực tế, feedback từ chủ shop và tin tức ưu đãi mới nhất từ ${siteContact.fullName} (${siteContact.brandName}).`,
+          160,
+        ),
         keywords: 'feedback kiotviet, ảnh lắp đặt kiotviet, hỗ trợ khách hàng kiotviet, bảng tin dakv88',
         canonical: `${origin}/bang-tin`,
         ogType: 'website',
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildFeedJsonLd(siteContact, origin),
         ssrHtml: buildFeedSsrBody(siteContact, feedPosts, origin),
-      })
-    }
+      },
+      null,
+      stagingHeaders,
+    )
+  }
 
-    // Blog List SSR SEO
-    if (pathname === '/blog') {
-      return rewriteHtmlPage(assetRes, {
-        title: `${siteContact.blogSectionTitle} | ${siteContact.brandName}`,
-        description: siteContact.blogSectionDescription,
+  // Blog List SSR SEO
+  if (pathname === '/blog') {
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: fitSeoTitle(`${siteContact.blogSectionTitle} | ${siteContact.brandName}`, 60),
+        description: fitSeoDescription(siteContact.blogSectionDescription, 160),
         canonical: `${origin}/blog`,
         ogType: 'website',
         image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
         jsonLd: buildBlogListJsonLd(siteContact, origin),
         ssrHtml: buildBlogListSsrBody(siteContact, categories, posts, origin),
-      })
+      },
+      null,
+      stagingHeaders,
+    )
+  }
+
+  // Blog Category Silo SSR SEO (returns true HTTP 404 when category does not exist!)
+  if (pathname.startsWith('/blog/danh-muc/')) {
+    const catSlug = decodeURIComponent(pathname.slice('/blog/danh-muc/'.length))
+      .split('/')[0]
+      .trim()
+    const catPosts = posts.filter((p) => p.Category_Slug === catSlug)
+    const matchedCat =
+      categories.find((c) => c.Slug === catSlug) ||
+      (catPosts.length > 0
+        ? {
+            Name: catPosts[0].Category_Name || catSlug,
+            Slug: catSlug,
+            Description: siteContact.blogSectionDescription,
+          }
+        : null)
+
+    if (matchedCat) {
+      return rewriteHtmlPage(
+        assetRes,
+        {
+          origin,
+          title: fitSeoTitle(`${matchedCat.Name} — Blog ${siteContact.brandName}`, 60),
+          description: fitSeoDescription(
+            matchedCat.Description || siteContact.blogSectionDescription,
+            160,
+          ),
+          canonical: `${origin}/blog/danh-muc/${encodeURIComponent(matchedCat.Slug)}`,
+          ogType: 'website',
+          image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
+          jsonLd: buildBlogCategoryJsonLd(matchedCat, siteContact, origin),
+          ssrHtml: buildBlogListSsrBody(siteContact, categories, catPosts, origin, matchedCat),
+        },
+        null,
+        stagingHeaders,
+      )
     }
 
-    // Blog Category Silo SSR SEO
-    if (pathname.startsWith('/blog/danh-muc/')) {
-      const catSlug = decodeURIComponent(pathname.slice('/blog/danh-muc/'.length))
-        .split('/')[0]
-        .trim()
-      const catPosts = posts.filter((p) => p.Category_Slug === catSlug)
-      const matchedCat = categories.find((c) => c.Slug === catSlug) || {
-        Name: catSlug,
-        Slug: catSlug,
-        Description: siteContact.blogSectionDescription,
-      }
-      return rewriteHtmlPage(assetRes, {
-        title: `${matchedCat.Name} — Blog ${siteContact.brandName}`,
-        description: matchedCat.Description || siteContact.blogSectionDescription,
-        canonical: `${origin}/blog/danh-muc/${encodeURIComponent(matchedCat.Slug)}`,
-        ogType: 'website',
-        image: toAbsoluteUrl(siteContact.shareImage || '/sections/sec-1.jpg', origin),
-        jsonLd: buildBlogCategoryJsonLd(matchedCat, siteContact, origin),
-        ssrHtml: buildBlogListSsrBody(siteContact, categories, catPosts, origin, matchedCat),
-      })
-    }
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: `Không tìm thấy chuyên mục | ${siteContact.brandName}`,
+        description: `Chuyên mục bài viết không tồn tại trên ${siteContact.brandName}.`,
+        canonical: `${origin}/blog`,
+        robots: 'noindex, nofollow',
+        ssrHtml: `<div class="seo-ssr-shell"><main><h1>Không tìm thấy chuyên mục</h1><p><a href="${escapeHtml(`${origin}/blog`)}">Quay lại trang Blog</a></p></main></div>`,
+      },
+      404,
+    )
+  }
 
-    // Blog Article Detail SSR SEO (3-Node JSON-LD + Visible Semantic HTML)
-    if (pathname.startsWith('/blog/')) {
-      const slug = decodeURIComponent(pathname.slice('/blog/'.length)).split('/')[0].trim()
-      const post = posts.find((p) => p.Slug === slug)
-      if (post) {
-        return rewriteHtmlPage(assetRes, {
-          title: post.SEO_Title || `${post.Title} | ${siteContact.brandName}`,
-          description:
+  // Blog Article Detail SSR SEO (3-Node JSON-LD + Speakable + Timestamps + Visible Semantic HTML)
+  if (pathname.startsWith('/blog/')) {
+    const slug = decodeURIComponent(pathname.slice('/blog/'.length)).split('/')[0].trim()
+    const post = posts.find((p) => p.Slug === slug)
+    if (post) {
+      const publishedIso = new Date(post.Published_at || post.Created_at || Date.now()).toISOString()
+      const modifiedIso = new Date(post.Updated_at || post.Published_at || post.Created_at || Date.now()).toISOString()
+      return rewriteHtmlPage(
+        assetRes,
+        {
+          origin,
+          title: fitSeoTitle(post.SEO_Title || `${post.Title} | ${siteContact.brandName}`, 60),
+          description: fitSeoDescription(
             post.SEO_Description || post.Excerpt || buildAutoExcerpt(post.Content_HTML, 160),
+            160,
+          ),
           keywords: post.Tags || post.Focus_Keyword,
           canonical: post.Canonical_URL || `${origin}/blog/${encodeURIComponent(post.Slug)}`,
           robots: toRobotsMetaContent(post.Robots),
           ogType: 'article',
+          articlePublishedTime: publishedIso,
+          articleModifiedTime: modifiedIso,
           image: toAbsoluteUrl(
             post.Featured_Image || siteContact.shareImage || '/sections/sec-1.jpg',
             origin,
           ),
           jsonLd: buildBlogJsonLd(post, siteContact, origin),
           ssrHtml: buildBlogDetailSsrBody(post, siteContact, origin),
-        })
-      }
-
-      return rewriteHtmlPage(
-        assetRes,
-        {
-          title: `Không tìm thấy bài viết | ${siteContact.brandName}`,
-          description: siteContact.blogSectionDescription,
-          canonical: `${origin}/blog`,
-          robots: 'noindex, nofollow',
-          ssrHtml: `<div class="seo-ssr-shell"><main><h1>Không tìm thấy bài viết</h1><p><a href="${escapeHtml(`${origin}/blog`)}">Quay lại trang Blog</a></p></main></div>`,
         },
-        404,
+        null,
+        stagingHeaders,
       )
     }
 
-    return withSecurityHeaders(assetRes)
+    return rewriteHtmlPage(
+      assetRes,
+      {
+        origin,
+        title: `Không tìm thấy bài viết | ${siteContact.brandName}`,
+        description: siteContact.blogSectionDescription,
+        canonical: `${origin}/blog`,
+        robots: 'noindex, nofollow',
+        ssrHtml: `<div class="seo-ssr-shell"><main><h1>Không tìm thấy bài viết</h1><p><a href="${escapeHtml(`${origin}/blog`)}">Quay lại trang Blog</a></p></main></div>`,
+      },
+      404,
+    )
+  }
+
+  // Unknown top-level HTML paths -> true HTTP 404 + noindex (eliminates Soft 404)
+  return rewriteHtmlPage(
+    assetRes,
+    {
+      origin,
+      title: `Không tìm thấy trang | ${siteContact.brandName}`,
+      description: `Trang bạn đang tìm không tồn tại trên ${siteContact.brandName}.`,
+      canonical: `${origin}/`,
+      robots: 'noindex, nofollow',
+      ssrHtml: `<div class="seo-ssr-shell"><main><h1>Không tìm thấy trang</h1><p><a href="${escapeHtml(`${origin}/`)}">Quay lại trang chủ ${escapeHtml(siteContact.brandName)}</a></p></main></div>`,
+    },
+    404,
+  )
+}
+
+function STAGING_URL_IS_SAME(originA, originB) {
+  return String(originA || '').replace(/\/+$/, '').toLowerCase() === String(originB || '').replace(/\/+$/, '').toLowerCase()
+}
+
+export default {
+  async fetch(request, env) {
+    const res = await handleRequest(request, env)
+    if (request.method === 'HEAD' && res?.body) {
+      return new Response(null, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: res.headers,
+      })
+    }
+    return res
   },
 }

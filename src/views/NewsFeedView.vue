@@ -12,7 +12,7 @@ import {
   type FeedPostRecord,
   type FeedPostType,
 } from '@/services/feedApi'
-import { buildFeedJsonLd } from '@/utils/blogSeo.js'
+import { buildFeedJsonLd, buildFeedPostJsonLd } from '@/utils/blogSeo.js'
 import { resolveSiteOrigin } from '@/utils/siteDefaults.js'
 import { applyPageSeo } from '@/utils/headSeo'
 
@@ -126,7 +126,7 @@ function onKeydown(e: KeyboardEvent) {
 async function copyPostLink(post: FeedPostRecord) {
   const origin = resolveSiteOrigin(
     siteContact.value,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   )
   const link = `${origin}/bang-tin/${encodeURIComponent(post.ID)}`
   try {
@@ -144,7 +144,7 @@ watchEffect(() => {
   const c = siteContact.value
   const origin = resolveSiteOrigin(
     c,
-    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.workers.dev',
+    typeof window !== 'undefined' ? window.location.origin : 'https://dakv88.site',
   )
   const focused = focusedPostId.value
     ? publicPosts.value.find((p) => p.ID === focusedPostId.value)
@@ -158,7 +158,7 @@ watchEffect(() => {
       canonical: `${origin}/bang-tin/${encodeURIComponent(focused.ID)}`,
       ogType: 'article',
       ogImage: focused.Images[0] || c.shareImage,
-      jsonLd: buildFeedJsonLd(c, origin),
+      jsonLd: buildFeedPostJsonLd(focused, c, origin),
     })
   } else {
     applyPageSeo({

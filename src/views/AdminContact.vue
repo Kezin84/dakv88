@@ -74,12 +74,23 @@ function addCommunity() {
   const id = `comm-${Date.now().toString(36)}`
   form.value.communities.push({
     id,
-    title: 'Nhóm / Kênh mới',
+    title: 'Nhóm / Cộng đồng mới',
     desc: 'Mô tả ngắn về cộng đồng',
     url: '',
     imageUrl: '',
     enabled: true,
+    includeInSameAs: true,
   })
+}
+
+function moveCommunity(idx: number, delta: number) {
+  const next = idx + delta
+  if (next < 0 || next >= form.value.communities.length) return
+  const list = form.value.communities
+  const item = list[idx]
+  if (!item) return
+  list.splice(idx, 1)
+  list.splice(next, 0, item)
 }
 
 function removeCommunity(idx: number) {
@@ -387,44 +398,85 @@ onMounted(() => {
       <section class="panel-card">
         <div class="section-head">
           <div>
-            <h3><i class="fas fa-users"></i> 4. Thẻ Cộng đồng ({{ form.communities.length }} nhóm)</h3>
-            <p class="sub-hint">Hiển thị ở mục "Cộng đồng của {{ form.brandName }}" trên Landing Page.</p>
+            <h3>
+              <i class="fas fa-users"></i> 4. Quản lý Nhóm Cộng đồng ({{ form.communities.length }} nhóm — tùy chỉnh hiển thị &amp; Schema sameAs)
+            </h3>
+            <p class="sub-hint">
+              Hiển thị ở mục "Cộng đồng của {{ form.brandName }}" trên Landing Page &amp; /llms-full.txt. Chỉ những nhóm bật
+              <strong>Đưa vào Schema sameAs</strong> mới được khai báo là thực thể chính chủ với Google &amp; AI.
+            </p>
           </div>
           <button type="button" class="btn-add" @click="addCommunity">
-            <i class="fas fa-plus"></i> Thêm cộng đồng
+            <i class="fas fa-plus"></i> Thêm nhóm cộng đồng
           </button>
         </div>
 
         <div class="repeat-list">
           <div v-for="(c, idx) in form.communities" :key="c.id + idx" class="repeat-card">
             <div class="repeat-top">
-              <label class="switch-label">
-                <input v-model="c.enabled" type="checkbox" />
-                <strong>{{ c.title || 'Cộng đồng' }}</strong>
-              </label>
-              <button type="button" class="btn-del" @click="removeCommunity(idx)">
-                <i class="fas fa-trash"></i>
-              </button>
+              <div class="repeat-toggles">
+                <label class="switch-label">
+                  <input v-model="c.enabled" type="checkbox" />
+                  <strong>{{ c.title || 'Nhóm cộng đồng' }}</strong>
+                </label>
+                <label class="switch-label is-seo-pill" title="Bật nếu đây là nhóm cộng đồng chính chủ của bạn để đưa vào Schema JSON-LD sameAs">
+                  <input v-model="c.includeInSameAs" type="checkbox" />
+                  <span>Đưa vào Schema sameAs (chính chủ)</span>
+                </label>
+              </div>
+              <div class="repeat-card-actions">
+                <button
+                  type="button"
+                  class="btn-move"
+                  :disabled="idx === 0"
+                  title="Đưa lên trên"
+                  @click="moveCommunity(idx, -1)"
+                >
+                  <i class="fas fa-arrow-up"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn-move"
+                  :disabled="idx === form.communities.length - 1"
+                  title="Đưa xuống dưới"
+                  @click="moveCommunity(idx, 1)"
+                >
+                  <i class="fas fa-arrow-down"></i>
+                </button>
+                <button type="button" class="btn-del" title="Xóa nhóm" @click="removeCommunity(idx)">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
             </div>
             <div class="grid-2">
               <div class="field">
-                <label>Tiêu đề</label>
-                <input v-model="c.title" type="text" />
+                <label>Tên nhóm / Tiêu đề thẻ</label>
+                <input v-model="c.title" type="text" placeholder="VD: Review & Chuyển nhượng KiotViet" />
               </div>
               <div class="field">
                 <label>Mô tả ngắn</label>
-                <input v-model="c.desc" type="text" />
+                <input v-model="c.desc" type="text" placeholder="VD: Cộng đồng giao lưu, hỗ trợ chủ shop" />
               </div>
             </div>
             <div class="grid-2">
               <div class="field">
-                <label>Link nhóm / Fanpage / Channel</label>
-                <input v-model="c.url" type="url" />
+                <label>Link nhóm Facebook / Fanpage / Telegram</label>
+                <input
+                  v-model="c.url"
+                  type="url"
+                  placeholder="https://www.facebook.com/groups/..."
+                />
               </div>
               <div class="field">
-                <label>Ảnh cover</label>
+                <label>Ảnh cover nhóm</label>
                 <div class="upload-row">
-                  <input v-model="c.imageUrl" type="text" />
+                  <img
+                    v-if="c.imageUrl"
+                    :src="c.imageUrl"
+                    :alt="c.title || 'Cover'"
+                    class="comm-thumb-preview"
+                  />
+                  <input v-model="c.imageUrl" type="text" placeholder="/community/... hoặc URL Cloudinary" />
                   <label class="btn-upload">
                     <i :class="uploadingField === `comm-${idx}` ? 'fas fa-spinner fa-spin' : 'fas fa-upload'"></i>
                     <input
@@ -647,7 +699,22 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 0.75rem;
+}
+
+.repeat-toggles {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.repeat-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .switch-label {
@@ -655,6 +722,39 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+
+.switch-label.is-seo-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0369a1;
+  background: #e0f2fe;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.btn-move {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-move:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.comm-thumb-preview {
+  width: 40px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  flex-shrink: 0;
 }
 
 .btn-del {
