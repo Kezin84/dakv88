@@ -1,8 +1,63 @@
+import type {
+  BlogSidebarConfig,
+  PostSidebarOverride,
+  SidebarBlockMode,
+  SidebarSolutionItem,
+} from './siteDefaults.js'
+
 export interface TocItem {
   id: string
   level: number
   text: string
+  originalText: string
+  customText: string
   number: string
+  hidden: boolean
+}
+
+export interface SidebarFeaturedResult {
+  visible: boolean
+  title: string
+  mode: string
+  items: NormalizedBlogPost[]
+  usedFallback: boolean
+}
+
+export interface EffectiveBlogSidebar {
+  enabled: boolean
+  layout: 'global' | 'show' | 'hide'
+  featured: SidebarFeaturedResult
+  showcase: {
+    visible: boolean
+    title: string
+    source: 'auto' | 'manual'
+    maxCount: number
+    itemKeys: string[]
+    ctaText: string
+    ctaSub: string
+    mode: SidebarBlockMode
+  }
+  categories: {
+    visible: boolean
+    title: string
+    source: 'auto' | 'manual'
+    categorySlugs: string[]
+    customLabels: Record<string, string>
+    mode: SidebarBlockMode
+  }
+  miniToc: {
+    visible: boolean
+    title: string
+    mode: SidebarBlockMode
+  }
+  overriddenCount: number
+}
+
+export interface SidebarCategoryItem {
+  Slug: string
+  Name: string
+  originalName: string
+  count: number
 }
 
 export interface SeoCheckItem {
@@ -30,6 +85,21 @@ export interface SeoAnalysisReport {
 }
 
 export declare const DEFAULT_TOC_TITLE: string
+export declare const DEFAULT_TOC_COUNT_LABEL: string
+export declare const DEFAULT_BLOG_SIDEBAR_CONFIG: BlogSidebarConfig
+export declare const DEFAULT_SIDEBAR_SOLUTIONS: SidebarSolutionItem[]
+export declare function formatTocCountBadge(
+  count?: number,
+  countLabel?: string,
+  showCount?: boolean,
+): string
+export declare function normalizeIdList(raw: unknown): string[]
+export declare function normalizeSlugLabelMap(raw: unknown): Record<string, string>
+export declare function normalizeSidebarFeaturedMode(val: unknown): 'global' | 'auto' | 'manual' | 'hidden'
+export declare function normalizeSidebarBlockMode(val: unknown): SidebarBlockMode
+export declare function normalizeBlogSidebarConfig(raw?: unknown): BlogSidebarConfig
+export declare function normalizePostSidebarOverride(post?: unknown): PostSidebarOverride
+export declare function compactPostSidebarOverride(rawOverride?: unknown): Record<string, unknown>
 export declare function slugifyVi(raw?: string): string
 export declare function normalizeCompareVi(raw?: string): string
 export declare function escapeHtml(raw?: string): string
@@ -43,12 +113,20 @@ export declare function fitSeoDescription(raw?: string, maxLen?: number): string
 export declare function sanitizeBlogHtml(html?: string): string
 export declare function extractTocAndInjectHeadingIds(
   html?: string,
-  options?: { maxLevel?: number },
-): { htmlWithIds: string; tocItems: TocItem[] }
+  options?: {
+    maxLevel?: number
+    customLabels?: Record<string, string> | null
+    hiddenIds?: string[] | null
+  },
+): { htmlWithIds: string; tocItems: TocItem[]; allTocItems: TocItem[] }
 export declare function renderBlogArticleHtml(
   rawHtml?: string,
-  options?: { maxLevel?: number },
-): { html: string; tocItems: TocItem[] }
+  options?: {
+    maxLevel?: number
+    customLabels?: Record<string, string> | null
+    hiddenIds?: string[] | null
+  },
+): { html: string; tocItems: TocItem[]; allTocItems: TocItem[] }
 export declare function parseTags(raw: unknown): string[]
 export declare function normalizeBlogStatus(val: unknown): 'published' | 'draft' | 'hidden'
 export declare function normalizeRobots(val: unknown): string
@@ -98,6 +176,14 @@ export interface NormalizedBlogPost {
   TOC_Max_Level: number
   TOC_Default_Open: boolean
   TOC_Title: string
+  TOC_Count_Label: string
+  TOC_Show_Count: boolean
+  TOC_Custom_Labels: Record<string, string>
+  TOC_Hidden_Ids: string[]
+  Sidebar_Featured_Mode: 'global' | 'auto' | 'manual' | 'hidden'
+  Sidebar_Featured_Title: string
+  Sidebar_Featured_Ids: string[]
+  Sidebar_Override: PostSidebarOverride
   Pinned: boolean
   Sort_order: number
   SEO_Score: number
@@ -110,6 +196,25 @@ export declare function normalizeBlogCategory(raw?: unknown): NormalizedBlogCate
 export declare function normalizeBlogPost(raw?: unknown, siteContact?: unknown): NormalizedBlogPost
 export declare function isPostPubliclyVisible(post: unknown): boolean
 export declare function compareBlogPosts(a: unknown, b: unknown): number
+export declare function resolveSidebarFeaturedPosts(
+  currentPost?: unknown,
+  allPosts?: unknown[],
+  sidebarConfig?: unknown,
+): SidebarFeaturedResult
+export declare function resolveEffectiveBlogSidebar(
+  currentPost?: unknown,
+  allPosts?: unknown[],
+  sidebarConfig?: unknown,
+): EffectiveBlogSidebar
+export declare function resolveSidebarBlogCategories(
+  categoriesCfg?: unknown,
+  allCategories?: unknown[],
+  allPosts?: unknown[],
+): SidebarCategoryItem[]
+export declare function resolveSidebarSolutions(
+  showcaseCfg?: unknown,
+  pool?: SidebarSolutionItem[],
+): SidebarSolutionItem[]
 export declare function analyzePostSeo(rawPost?: unknown, siteOrigin?: string): SeoAnalysisReport
 export declare function toAbsoluteUrl(urlOrPath?: string, origin?: string): string
 export declare function buildHomeJsonLd(

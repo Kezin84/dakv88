@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import BlogTipTapEditor from '@/components/BlogTipTapEditor.vue'
+import AdminBlogTocBox from '@/components/AdminBlogTocBox.vue'
+import AdminBlogSidebarBox from '@/components/AdminBlogSidebarBox.vue'
 import { useSiteContact } from '@/services/siteConfig'
 import {
   fetchBlogCategories,
@@ -17,15 +19,17 @@ import {
 } from '@/services/blogApi'
 import {
   DEFAULT_TOC_TITLE,
+  DEFAULT_TOC_COUNT_LABEL,
+  normalizePostSidebarOverride,
   slugifyVi,
   analyzePostSeo,
   buildAutoExcerpt,
 } from '@/utils/blogSeo.js'
-import { resolveSiteOrigin } from '@/utils/siteDefaults.js'
+import { resolveSiteOrigin, type PostSidebarOverride } from '@/utils/siteDefaults.js'
 
 const { siteContact } = useSiteContact()
 
-const activeTab = ref<'list' | 'categories' | 'editor'>('list')
+const activeTab = ref<'list' | 'categories' | 'sidebar' | 'editor'>('list')
 const loading = ref(true)
 const saving = ref(false)
 const uploadingCover = ref(false)
@@ -92,6 +96,14 @@ interface PostFormState {
   TOC_Max_Level: number
   TOC_Default_Open: boolean
   TOC_Title: string
+  TOC_Count_Label: string
+  TOC_Show_Count: boolean
+  TOC_Custom_Labels: Record<string, string>
+  TOC_Hidden_Ids: string[]
+  Sidebar_Featured_Mode: 'global' | 'auto' | 'manual' | 'hidden'
+  Sidebar_Featured_Title: string
+  Sidebar_Featured_Ids: string[]
+  Sidebar_Override: PostSidebarOverride
   Pinned: boolean
   Sort_order: number
   Created_at: number
@@ -129,6 +141,14 @@ function createEmptyPostForm(): PostFormState {
     TOC_Max_Level: 3,
     TOC_Default_Open: true,
     TOC_Title: DEFAULT_TOC_TITLE,
+    TOC_Count_Label: DEFAULT_TOC_COUNT_LABEL,
+    TOC_Show_Count: true,
+    TOC_Custom_Labels: {},
+    TOC_Hidden_Ids: [],
+    Sidebar_Featured_Mode: 'global',
+    Sidebar_Featured_Title: '',
+    Sidebar_Featured_Ids: [],
+    Sidebar_Override: normalizePostSidebarOverride({}),
     Pinned: false,
     Sort_order: posts.value.length + 1,
     Created_at: 0,
@@ -258,6 +278,14 @@ function openEditPost(post: BlogPostRecord) {
     TOC_Max_Level: post.TOC_Max_Level,
     TOC_Default_Open: post.TOC_Default_Open,
     TOC_Title: post.TOC_Title,
+    TOC_Count_Label: post.TOC_Count_Label || DEFAULT_TOC_COUNT_LABEL,
+    TOC_Show_Count: post.TOC_Show_Count !== false,
+    TOC_Custom_Labels: { ...post.TOC_Custom_Labels },
+    TOC_Hidden_Ids: [...(post.TOC_Hidden_Ids || [])],
+    Sidebar_Featured_Mode: post.Sidebar_Featured_Mode || 'global',
+    Sidebar_Featured_Title: post.Sidebar_Featured_Title || '',
+    Sidebar_Featured_Ids: [...(post.Sidebar_Featured_Ids || [])],
+    Sidebar_Override: normalizePostSidebarOverride(post),
     Pinned: post.Pinned,
     Sort_order: post.Sort_order,
     Created_at: post.Created_at,
@@ -515,6 +543,14 @@ async function onJsonImportFile(e: Event) {
           TOC_Max_Level: Number(item.TOC_Max_Level || 3) || 3,
           TOC_Default_Open: item.TOC_Default_Open !== false,
           TOC_Title: String(item.TOC_Title || DEFAULT_TOC_TITLE),
+          TOC_Count_Label: String(item.TOC_Count_Label || DEFAULT_TOC_COUNT_LABEL),
+          TOC_Show_Count: item.TOC_Show_Count !== false,
+          TOC_Custom_Labels:
+            item.TOC_Custom_Labels && typeof item.TOC_Custom_Labels === 'object'
+              ? (item.TOC_Custom_Labels as Record<string, string>)
+              : {},
+          TOC_Hidden_Ids: Array.isArray(item.TOC_Hidden_Ids) ? (item.TOC_Hidden_Ids as string[]) : [],
+          Sidebar_Override: normalizePostSidebarOverride(item),
           Pinned: Boolean(item.Pinned),
           Sort_order: Number.isFinite(Number(item.Sort_order)) ? Number(item.Sort_order) : 0,
           Created_at: Number(item.Created_at || existing?.Created_at || 0) || Date.now(),
@@ -563,6 +599,9 @@ onMounted(() => {
         </button>
         <button type="button" :class="{ active: activeTab === 'categories' }" @click="activeTab = 'categories'">
           <i class="fas fa-folder-open"></i> Chuyên mục Silo ({{ categories.length }})
+        </button>
+        <button type="button" :class="{ active: activeTab === 'sidebar' }" @click="activeTab = 'sidebar'">
+          <i class="fas fa-columns"></i> Cấu hình Sidebar ({{ siteContact.blogSidebarConfig?.enabled !== false ? 'Bật' : 'Tắt' }})
         </button>
         <button v-if="activeTab === 'editor'" type="button" class="active">
           <i class="fas fa-pen"></i> {{ form._key ? 'Đang sửa bài' : 'Soạn bài mới' }}
@@ -759,7 +798,17 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- TAB 3: EDITOR -->
+    <!-- TAB 3: GLOBAL SIDEBAR CONFIG -->
+    <div v-else-if="activeTab === 'sidebar'" class="ab-section">
+      <AdminBlogSidebarBox
+        mode="global"
+        :posts="posts"
+        :categories="categories"
+        @notify="showToast"
+      />
+    </div>
+
+    <!-- TAB 4: EDITOR -->
     <div v-else class="editor-grid">
       <div class="editor-main">
         <div class="panel-card">
@@ -801,6 +850,17 @@ onMounted(() => {
             <BlogTipTapEditor v-model="form.Content_HTML" />
           </div>
         </div>
+
+        <!-- Auto-TOC Customization Box -->
+        <AdminBlogTocBox :post="form" />
+
+        <!-- Per-Post 4-Block Right Sidebar + Live Preview -->
+        <AdminBlogSidebarBox
+          mode="post"
+          :post="form"
+          :posts="posts"
+          :categories="categories"
+        />
 
         <!-- FAQ Builder -->
         <div class="panel-card">
@@ -1372,6 +1432,8 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-card h3 {

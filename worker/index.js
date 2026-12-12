@@ -13,6 +13,8 @@ import {
   compareBlogPosts,
   isPostPubliclyVisible,
   renderBlogArticleHtml,
+  resolveEffectiveBlogSidebar,
+  resolveSidebarBlogCategories,
   buildHomeJsonLd,
   buildBlogJsonLd,
   buildBlogListJsonLd,
@@ -705,9 +707,11 @@ function buildBlogListSsrBody(siteContact, categories, posts, origin, activeCat 
   )
 }
 
-function buildBlogDetailSsrBody(post, siteContact, origin) {
+function buildBlogDetailSsrBody(post, siteContact, origin, allPosts = [], allCategories = []) {
   const { html, tocItems } = renderBlogArticleHtml(post.Content_HTML || '', {
     maxLevel: post.TOC_Max_Level,
+    customLabels: post.TOC_Custom_Labels,
+    hiddenIds: post.TOC_Hidden_Ids,
   })
   const tocHtml =
     post.TOC_Enabled && tocItems.length > 0
@@ -737,6 +741,34 @@ function buildBlogDetailSsrBody(post, siteContact, origin) {
           .join('')}</ol></section>`
       : ''
 
+  const effectiveSb = resolveEffectiveBlogSidebar(post, allPosts, siteContact?.blogSidebarConfig)
+  const featuredAsideHtml = effectiveSb.featured.visible
+    ? `<section><h2>${escapeHtml(effectiveSb.featured.title)}</h2><ul>${effectiveSb.featured.items
+        .map(
+          (fp) =>
+            `<li><a href="${escapeHtml(`${origin}/blog/${encodeURIComponent(fp.Slug)}`)}">${escapeHtml(fp.Title)}</a></li>`,
+        )
+        .join('')}</ul></section>`
+    : ''
+  const resolvedBlogCats = resolveSidebarBlogCategories(
+    effectiveSb.categories,
+    allCategories,
+    allPosts,
+  )
+  const catsAsideHtml =
+    effectiveSb.categories.visible && resolvedBlogCats.length
+      ? `<section><h2>${escapeHtml(effectiveSb.categories.title)}</h2><ul>${resolvedBlogCats
+          .map(
+            (c) =>
+              `<li><a href="${escapeHtml(`${origin}/blog/danh-muc/${encodeURIComponent(c.Slug)}`)}">${escapeHtml(c.Name)}</a></li>`,
+          )
+          .join('')}</ul></section>`
+      : ''
+  const asideHtml =
+    effectiveSb.enabled && (featuredAsideHtml || catsAsideHtml)
+      ? `<aside aria-label="Bài viết nổi bật và chuyên mục">${featuredAsideHtml}${catsAsideHtml}</aside>`
+      : ''
+
   return (
     `<div class="seo-ssr-shell"><article>` +
     `<nav><a href="${escapeHtml(`${origin}/`)}">${escapeHtml(siteContact.brandName)}</a> / <a href="${escapeHtml(`${origin}/blog`)}">Blog</a>` +
@@ -757,7 +789,7 @@ function buildBlogDetailSsrBody(post, siteContact, origin) {
     (post.Author_Role ? `<p>${escapeHtml(post.Author_Role)}</p>` : '') +
     (post.Author_Bio ? `<p>${escapeHtml(post.Author_Bio)}</p>` : '') +
     `</section>` +
-    `</article></div>`
+    `</article>${asideHtml}</div>`
   )
 }
 
@@ -1312,7 +1344,7 @@ async function handleRequest(request, env) {
             origin,
           ),
           jsonLd: buildBlogJsonLd(post, siteContact, origin),
-          ssrHtml: buildBlogDetailSsrBody(post, siteContact, origin),
+          ssrHtml: buildBlogDetailSsrBody(post, siteContact, origin, posts, categories),
         },
         null,
         stagingHeaders,

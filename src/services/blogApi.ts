@@ -6,10 +6,12 @@ import {
   compareBlogPosts,
   analyzePostSeo,
   sanitizeBlogHtml,
+  extractTocAndInjectHeadingIds,
+  compactPostSidebarOverride,
   slugifyVi,
   parseTags,
 } from '@/utils/blogSeo.js'
-import { DEFAULT_SITE_CONTACT } from '@/utils/siteDefaults.js'
+import { DEFAULT_SITE_CONTACT, type PostSidebarOverride } from '@/utils/siteDefaults.js'
 
 let rowSeq = 0
 export function createRowKey(): string {
@@ -71,6 +73,14 @@ export interface BlogPostRecord {
   TOC_Max_Level: number
   TOC_Default_Open: boolean
   TOC_Title: string
+  TOC_Count_Label: string
+  TOC_Show_Count: boolean
+  TOC_Custom_Labels: Record<string, string>
+  TOC_Hidden_Ids: string[]
+  Sidebar_Featured_Mode: 'global' | 'auto' | 'manual' | 'hidden'
+  Sidebar_Featured_Title: string
+  Sidebar_Featured_Ids: string[]
+  Sidebar_Override: PostSidebarOverride
   Pinned: boolean
   Sort_order: number
   SEO_Score: number
@@ -273,6 +283,37 @@ export async function saveBlogPost(
   })
 
   const seoReport = analyzePostSeo(normalized, siteOrigin)
+  const validHeadingIds = new Set(
+    extractTocAndInjectHeadingIds(normalized.Content_HTML, { maxLevel: 4 }).allTocItems.map(
+      (item) => item.id,
+    ),
+  )
+  const prunedCustomLabels: Record<string, string> = {}
+  for (const [k, v] of Object.entries(normalized.TOC_Custom_Labels || {})) {
+    const cleanVal = String(v || '').trim()
+    if (cleanVal && validHeadingIds.has(k)) prunedCustomLabels[k] = cleanVal
+  }
+  const prunedHiddenIds = (normalized.TOC_Hidden_Ids || []).filter((id) => validHeadingIds.has(id))
+
+  const compactOv = compactPostSidebarOverride(normalized.Sidebar_Override) as Record<
+    string,
+    Record<string, unknown>
+  >
+  const featOv = compactOv.featured
+  const syncedFeaturedMode =
+    featOv?.mode === 'hidden'
+      ? 'hidden'
+      : featOv?.mode === 'custom'
+        ? featOv.source === 'manual'
+          ? 'manual'
+          : 'auto'
+        : 'global'
+  const syncedFeaturedTitle = featOv?.mode === 'custom' ? String(featOv.title || '') : ''
+  const syncedFeaturedIds =
+    featOv?.mode === 'custom' && featOv.source === 'manual' && Array.isArray(featOv.postIds)
+      ? (featOv.postIds as string[])
+      : []
+
   const recordToWrite = {
     ID: normalized.ID,
     Title: normalized.Title,
@@ -301,6 +342,14 @@ export async function saveBlogPost(
     TOC_Max_Level: normalized.TOC_Max_Level,
     TOC_Default_Open: normalized.TOC_Default_Open,
     TOC_Title: normalized.TOC_Title,
+    TOC_Count_Label: normalized.TOC_Count_Label,
+    TOC_Show_Count: normalized.TOC_Show_Count,
+    TOC_Custom_Labels: prunedCustomLabels,
+    TOC_Hidden_Ids: prunedHiddenIds,
+    Sidebar_Featured_Mode: syncedFeaturedMode,
+    Sidebar_Featured_Title: syncedFeaturedTitle,
+    Sidebar_Featured_Ids: syncedFeaturedIds,
+    Sidebar_Override: compactOv,
     Pinned: normalized.Pinned,
     Sort_order: normalized.Sort_order,
     SEO_Score: seoReport.score,

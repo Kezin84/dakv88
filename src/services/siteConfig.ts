@@ -1,7 +1,12 @@
 import { ref, computed } from 'vue'
 import { ref as dbRef, get, onValue, set } from 'firebase/database'
 import { db } from '@/config/firebase'
-import { DEFAULT_SITE_CONTACT, normalizeSiteContact } from '@/utils/siteDefaults.js'
+import {
+  DEFAULT_SITE_CONTACT,
+  normalizeSiteContact,
+  normalizeBlogSidebarConfig,
+  type BlogSidebarConfig,
+} from '@/utils/siteDefaults.js'
 
 export interface SocialLinkItem {
   id: string
@@ -60,6 +65,7 @@ export interface SiteContactConfig {
   contactPageDescription: string
   socialLinks: SocialLinkItem[]
   communities: CommunityItem[]
+  blogSidebarConfig: BlogSidebarConfig
   updatedAt: number
 }
 
@@ -124,6 +130,14 @@ export async function saveSiteContact(payload: Partial<SiteContactConfig>): Prom
   return normalized
 }
 
+export async function saveBlogSidebarConfig(
+  cfg: Partial<BlogSidebarConfig>,
+): Promise<BlogSidebarConfig> {
+  const next = normalizeBlogSidebarConfig(cfg)
+  const saved = await saveSiteContact({ blogSidebarConfig: next })
+  return normalizeBlogSidebarConfig(saved.blogSidebarConfig)
+}
+
 export function useSiteContact() {
   initSiteContactSubscription()
   const activeSocialLinks = computed(() =>
@@ -140,5 +154,6 @@ export function useSiteContact() {
     activeCommunities,
     fetchSiteContactOnce,
     saveSiteContact,
+    saveBlogSidebarConfig,
   }
 }

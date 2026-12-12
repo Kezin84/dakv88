@@ -1,9 +1,45 @@
 // Shared Blog SEO, Auto-TOC, HTML Sanitizer, 100-Point SEO/E-E-A-T Scorer & JSON-LD Builder
 // Pure ESM — zero browser-only dependencies so both Vue app and Vercel API/SSR can use it!
 
-import { DEFAULT_SITE_CONTACT, resolveSiteOrigin } from './siteDefaults.js'
+import {
+  DEFAULT_SITE_CONTACT,
+  DEFAULT_BLOG_SIDEBAR_CONFIG,
+  DEFAULT_SIDEBAR_SOLUTIONS,
+  normalizeIdList,
+  normalizeSlugLabelMap,
+  normalizeSidebarFeaturedMode,
+  normalizeSidebarBlockMode,
+  normalizeBlogSidebarConfig,
+  normalizePostSidebarOverride,
+  compactPostSidebarOverride,
+  resolveSiteOrigin,
+} from './siteDefaults.js'
+
+export {
+  DEFAULT_BLOG_SIDEBAR_CONFIG,
+  DEFAULT_SIDEBAR_SOLUTIONS,
+  normalizeIdList,
+  normalizeSlugLabelMap,
+  normalizeSidebarFeaturedMode,
+  normalizeSidebarBlockMode,
+  normalizeBlogSidebarConfig,
+  normalizePostSidebarOverride,
+  compactPostSidebarOverride,
+}
 
 export const DEFAULT_TOC_TITLE = 'Mục lục bài viết'
+export const DEFAULT_TOC_COUNT_LABEL = 'mục'
+
+export function formatTocCountBadge(count, countLabel = DEFAULT_TOC_COUNT_LABEL, showCount = true) {
+  if (showCount === false) return ''
+  const num = Number(count || 0)
+  if (!Number.isFinite(num) || num <= 0) return ''
+  const label = String(countLabel ?? '').trim() || DEFAULT_TOC_COUNT_LABEL
+  if (label.includes('{n}')) {
+    return label.replace(/\{n\}/g, String(num))
+  }
+  return `${num} ${label}`
+}
 
 export function slugifyVi(raw = '') {
   return String(raw || '')
@@ -125,8 +161,11 @@ export function sanitizeBlogHtml(html = '') {
 export function extractTocAndInjectHeadingIds(html = '', options = {}) {
   const rawMax = Number(options.maxLevel)
   const maxLevel = rawMax === 2 || rawMax === 3 || rawMax === 4 ? rawMax : 3
+  const customLabels = normalizeSlugLabelMap(options.customLabels)
+  const hiddenSet = new Set(normalizeIdList(options.hiddenIds))
   const usedIds = new Map()
   const tocItems = []
+  const allTocItems = []
 
   let c2 = 0
   let c3 = 0
@@ -147,21 +186,36 @@ export function extractTocAndInjectHeadingIds(html = '', options = {}) {
       const id = seenCount === 1 ? baseSlug : `${baseSlug}-${seenCount}`
 
       if (level <= maxLevel) {
+        const hidden = hiddenSet.has(id)
+        const customText = customLabels[id] || ''
+        const displayText = customText || plainText
         let number = ''
-        if (level === 2) {
-          c2 += 1
-          c3 = 0
-          c4 = 0
-          number = `${c2}`
-        } else if (level === 3) {
-          c3 += 1
-          c4 = 0
-          number = `${Math.max(1, c2)}.${c3}`
-        } else {
-          c4 += 1
-          number = `${Math.max(1, c2)}.${Math.max(1, c3)}.${c4}`
+        if (!hidden) {
+          if (level === 2) {
+            c2 += 1
+            c3 = 0
+            c4 = 0
+            number = `${c2}`
+          } else if (level === 3) {
+            c3 += 1
+            c4 = 0
+            number = `${Math.max(1, c2)}.${c3}`
+          } else {
+            c4 += 1
+            number = `${Math.max(1, c2)}.${Math.max(1, c3)}.${c4}`
+          }
         }
-        tocItems.push({ id, level, text: plainText, number })
+        const entry = {
+          id,
+          level,
+          text: displayText,
+          originalText: plainText,
+          customText,
+          number,
+          hidden,
+        }
+        allTocItems.push(entry)
+        if (!hidden) tocItems.push(entry)
       }
 
       const cleanAttrs = String(rawAttrs || '').replace(
@@ -172,12 +226,12 @@ export function extractTocAndInjectHeadingIds(html = '', options = {}) {
     },
   )
 
-  return { htmlWithIds, tocItems }
+  return { htmlWithIds, tocItems, allTocItems }
 }
 
 export function renderBlogArticleHtml(rawHtml = '', options = {}) {
   const safeHtml = sanitizeBlogHtml(rawHtml)
-  const { htmlWithIds, tocItems } = extractTocAndInjectHeadingIds(safeHtml, options)
+  const { htmlWithIds, tocItems, allTocItems } = extractTocAndInjectHeadingIds(safeHtml, options)
 
   const html = htmlWithIds
     .replace(/<img\b([^>]*?)>/gi, (fullTag, rawAttrs) => {
@@ -194,7 +248,7 @@ export function renderBlogArticleHtml(rawHtml = '', options = {}) {
       return `<div class="blog-table-scroll">${tableHtml}</div>`
     })
 
-  return { html, tocItems }
+  return { html, tocItems, allTocItems }
 }
 
 export function parseTags(raw) {
@@ -370,6 +424,14 @@ export function normalizeBlogPost(raw = {}, siteContact = DEFAULT_SITE_CONTACT) 
     TOC_Max_Level: normalizeTocMaxLevel(raw?.TOC_Max_Level),
     TOC_Default_Open: toBool(raw?.TOC_Default_Open, true),
     TOC_Title: String(raw?.TOC_Title || DEFAULT_TOC_TITLE).trim() || DEFAULT_TOC_TITLE,
+    TOC_Count_Label: String(raw?.TOC_Count_Label || '').trim() || DEFAULT_TOC_COUNT_LABEL,
+    TOC_Show_Count: toBool(raw?.TOC_Show_Count, true),
+    TOC_Custom_Labels: normalizeSlugLabelMap(raw?.TOC_Custom_Labels),
+    TOC_Hidden_Ids: normalizeIdList(raw?.TOC_Hidden_Ids),
+    Sidebar_Featured_Mode: normalizeSidebarFeaturedMode(raw?.Sidebar_Featured_Mode),
+    Sidebar_Featured_Title: String(raw?.Sidebar_Featured_Title || '').trim(),
+    Sidebar_Featured_Ids: normalizeIdList(raw?.Sidebar_Featured_Ids),
+    Sidebar_Override: normalizePostSidebarOverride(raw),
     Pinned: toBool(raw?.Pinned, false),
     Sort_order: Number.isFinite(Number(raw?.Sort_order)) ? Number(raw.Sort_order) : 0,
     SEO_Score: Number.isFinite(Number(raw?.SEO_Score)) ? Number(raw.SEO_Score) : 0,
@@ -393,6 +455,212 @@ export function compareBlogPosts(a, b) {
   const ta = Number(a?.Published_at || a?.Created_at || 0)
   const tb = Number(b?.Published_at || b?.Created_at || 0)
   return tb - ta
+}
+
+export function resolveSidebarFeaturedPosts(currentPost, allPosts = [], sidebarConfig = null) {
+  const cfg = normalizeBlogSidebarConfig(sidebarConfig)
+  const ov = normalizePostSidebarOverride(currentPost || {})
+  const sidebarEnabled = ov.layout === 'hide' ? false : ov.layout === 'show' ? true : cfg.enabled
+  const featOv = ov.featured
+
+  if (!sidebarEnabled || featOv.mode === 'hidden' || (featOv.mode === 'global' && !cfg.showFeatured)) {
+    return {
+      visible: false,
+      title: '',
+      mode: featOv.mode,
+      items: [],
+      usedFallback: false,
+    }
+  }
+
+  const effectiveSource = featOv.mode === 'custom' ? featOv.source : cfg.featuredMode
+  const title =
+    (featOv.mode === 'custom' && featOv.title) ||
+    cfg.featuredTitle ||
+    DEFAULT_BLOG_SIDEBAR_CONFIG.featuredTitle
+  const maxCount =
+    featOv.mode === 'custom' && featOv.maxCount > 0 ? featOv.maxCount : cfg.featuredMaxCount
+
+  const currentId = String(currentPost?.ID || '').trim()
+  const currentSlug = String(currentPost?.Slug || '').trim()
+  const candidates = (Array.isArray(allPosts) ? allPosts : []).filter((p) => {
+    if (!isPostPubliclyVisible(p)) return false
+    if (String(p.Robots || '').toLowerCase().includes('noindex')) return false
+    if (currentId && String(p.ID || '').trim() === currentId) return false
+    if (currentSlug && String(p.Slug || '').trim() === currentSlug) return false
+    return true
+  })
+
+  const buildAutoList = () => [...candidates].sort(compareBlogPosts).slice(0, maxCount)
+
+  if (effectiveSource === 'manual') {
+    const pickedIds = featOv.mode === 'custom' ? featOv.postIds : cfg.featuredPostIds
+    const byId = new Map()
+    const bySlug = new Map()
+    for (const p of candidates) {
+      if (p.ID) byId.set(String(p.ID).trim(), p)
+      if (p.Slug) bySlug.set(String(p.Slug).trim(), p)
+    }
+    const seen = new Set()
+    const manualItems = []
+    for (const key of pickedIds) {
+      const found = byId.get(key) || bySlug.get(key)
+      if (!found) continue
+      const uniq = found.ID || found.Slug
+      if (seen.has(uniq)) continue
+      seen.add(uniq)
+      manualItems.push(found)
+    }
+    if (manualItems.length > 0) {
+      return { visible: true, title, mode: 'manual', items: manualItems, usedFallback: false }
+    }
+    const fallback = buildAutoList()
+    return {
+      visible: fallback.length > 0,
+      title,
+      mode: 'manual',
+      items: fallback,
+      usedFallback: true,
+    }
+  }
+
+  const autoItems = buildAutoList()
+  return {
+    visible: autoItems.length > 0,
+    title,
+    mode: 'auto',
+    items: autoItems,
+    usedFallback: false,
+  }
+}
+
+export function resolveEffectiveBlogSidebar(currentPost, allPosts = [], sidebarConfig = null) {
+  const cfg = normalizeBlogSidebarConfig(sidebarConfig)
+  const ov = normalizePostSidebarOverride(currentPost || {})
+  const enabled = ov.layout === 'hide' ? false : ov.layout === 'show' ? true : cfg.enabled
+  const featured = resolveSidebarFeaturedPosts(currentPost, allPosts, cfg)
+
+  const showOv = ov.showcase
+  const showcaseVisible =
+    enabled && (showOv.mode === 'hidden' ? false : showOv.mode === 'custom' ? true : cfg.showShowcase)
+  const showcase = {
+    visible: showcaseVisible,
+    title: (showOv.mode === 'custom' && showOv.title) || cfg.showcaseTitle,
+    source: showOv.mode === 'custom' ? showOv.source : 'auto',
+    maxCount: showOv.mode === 'custom' && showOv.maxCount > 0 ? showOv.maxCount : cfg.showcaseMaxCount,
+    itemKeys: showOv.mode === 'custom' ? showOv.itemKeys : [],
+    ctaText: (showOv.mode === 'custom' && showOv.ctaText) || cfg.showcaseCtaText,
+    ctaSub: (showOv.mode === 'custom' && showOv.ctaSub) || cfg.showcaseCtaSub,
+    mode: showOv.mode,
+  }
+
+  const catOv = ov.categories
+  const categories = {
+    visible:
+      enabled && (catOv.mode === 'hidden' ? false : catOv.mode === 'custom' ? true : cfg.showCategories),
+    title: (catOv.mode === 'custom' && catOv.title) || cfg.categoriesTitle,
+    source: catOv.mode === 'custom' ? catOv.source : cfg.categoriesMode,
+    categorySlugs: catOv.mode === 'custom' ? catOv.categorySlugs : cfg.categorySlugs,
+    customLabels: catOv.mode === 'custom' ? catOv.customLabels : cfg.categoryLabels,
+    mode: catOv.mode,
+  }
+
+  const tocOv = ov.miniToc
+  const miniToc = {
+    visible:
+      enabled && (tocOv.mode === 'hidden' ? false : tocOv.mode === 'custom' ? true : cfg.showMiniToc),
+    title: (tocOv.mode === 'custom' && tocOv.title) || cfg.miniTocTitle,
+    mode: tocOv.mode,
+  }
+
+  const overriddenCount =
+    (ov.layout !== 'global' ? 1 : 0) +
+    (ov.featured.mode !== 'global' ? 1 : 0) +
+    (ov.showcase.mode !== 'global' ? 1 : 0) +
+    (ov.categories.mode !== 'global' ? 1 : 0) +
+    (ov.miniToc.mode !== 'global' ? 1 : 0)
+
+  return {
+    enabled,
+    layout: ov.layout,
+    featured,
+    showcase,
+    categories,
+    miniToc,
+    overriddenCount,
+  }
+}
+
+export function resolveSidebarBlogCategories(categoriesCfg, allCategories = [], allPosts = []) {
+  if (!categoriesCfg?.visible) return []
+  const pubPosts = (Array.isArray(allPosts) ? allPosts : []).filter((p) => isPostPubliclyVisible(p))
+  const countBySlug = new Map()
+  const nameBySlug = new Map()
+  for (const p of pubPosts) {
+    const slug = String(p.Category_Slug || '').trim()
+    if (!slug) continue
+    countBySlug.set(slug, (countBySlug.get(slug) || 0) + 1)
+    if (p.Category_Name && !nameBySlug.has(slug)) {
+      nameBySlug.set(slug, String(p.Category_Name).trim())
+    }
+  }
+
+  const labelMap = normalizeSlugLabelMap(categoriesCfg.customLabels)
+  const validCats = (Array.isArray(allCategories) ? allCategories : []).filter((c) =>
+    String(c?.Slug || '').trim(),
+  )
+  const bySlug = new Map()
+  for (const c of validCats) {
+    const slug = String(c.Slug).trim()
+    if (!bySlug.has(slug)) {
+      bySlug.set(slug, { Slug: slug, Name: String(c.Name || slug).trim() })
+    }
+  }
+  for (const slug of countBySlug.keys()) {
+    if (!bySlug.has(slug)) {
+      bySlug.set(slug, { Slug: slug, Name: nameBySlug.get(slug) || slug })
+    }
+  }
+
+  const mapEntry = (cat) => ({
+    Slug: cat.Slug,
+    Name: labelMap[cat.Slug] || cat.Name,
+    originalName: cat.Name,
+    count: countBySlug.get(cat.Slug) || 0,
+  })
+
+  if (categoriesCfg.source === 'manual') {
+    const slugs = normalizeIdList(categoriesCfg.categorySlugs)
+    const picked = slugs.map((s) => bySlug.get(s)).filter(Boolean).map(mapEntry)
+    if (picked.length > 0) return picked
+  }
+
+  const seen = new Set()
+  const result = []
+  for (const cat of validCats) {
+    const slug = String(cat.Slug).trim()
+    if (seen.has(slug)) continue
+    const count = countBySlug.get(slug) || 0
+    if (count <= 0) continue
+    seen.add(slug)
+    result.push(mapEntry({ Slug: slug, Name: String(cat.Name || slug).trim() }))
+  }
+  for (const [slug, count] of countBySlug.entries()) {
+    if (seen.has(slug) || count <= 0) continue
+    result.push(mapEntry({ Slug: slug, Name: nameBySlug.get(slug) || slug }))
+  }
+  return result
+}
+
+export function resolveSidebarSolutions(showcaseCfg, pool = DEFAULT_SIDEBAR_SOLUTIONS) {
+  if (!showcaseCfg?.visible) return []
+  const items = Array.isArray(pool) ? pool : DEFAULT_SIDEBAR_SOLUTIONS
+  if (showcaseCfg.source === 'manual' && Array.isArray(showcaseCfg.itemKeys) && showcaseCfg.itemKeys.length > 0) {
+    const byKey = new Map(items.map((x) => [x.key, x]))
+    const picked = showcaseCfg.itemKeys.map((k) => byKey.get(k)).filter(Boolean)
+    if (picked.length > 0) return picked
+  }
+  return items.slice(0, Number(showcaseCfg.maxCount) || DEFAULT_BLOG_SIDEBAR_CONFIG.showcaseMaxCount)
 }
 
 export function analyzePostSeo(rawPost = {}, siteOrigin = '') {

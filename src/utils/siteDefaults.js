@@ -57,6 +57,325 @@ export const DEFAULT_COMMUNITIES = [
   },
 ]
 
+export const DEFAULT_BLOG_SIDEBAR_CONFIG = {
+  enabled: true,
+  showFeatured: true,
+  featuredTitle: 'Bài viết nổi bật',
+  featuredMode: 'auto', // 'auto' (pinned first, then newest) | 'manual'
+  featuredPostIds: [],
+  featuredMaxCount: 5,
+  showShowcase: true,
+  showcaseTitle: 'Giải pháp & Dịch vụ KiotViet',
+  showcaseMaxCount: 5,
+  showcaseCtaText: 'Đăng ký dùng thử miễn phí',
+  showcaseCtaSub: 'Chỉ từ 8K/ngày — Tặng Chữ ký số & HĐĐT',
+  showCategories: true,
+  categoriesTitle: 'Chuyên mục Blog',
+  categoriesMode: 'auto', // 'auto' (all non-empty categories) | 'manual'
+  categorySlugs: [],
+  categoryLabels: {},
+  showMiniToc: true,
+  miniTocTitle: 'Trong bài viết này',
+}
+
+export const DEFAULT_SIDEBAR_SOLUTIONS = [
+  {
+    key: 'ind-ban-le',
+    label: 'Phần mềm Bán lẻ & Tạp hóa',
+    sub: 'Quản lý kho, mã vạch, đồng bộ sàn TMĐT',
+    path: '/nganh-hang#ban-le',
+    thumb: '/sections/sec-1.jpg',
+    kind: 'Ngành hàng',
+  },
+  {
+    key: 'ind-an-uong',
+    label: 'Phần mềm F&B, Quán ăn & Cafe',
+    sub: 'Order tại bàn, in bếp/bar, trừ kho định lượng',
+    path: '/nganh-hang#an-uong',
+    thumb: '/sections/sec-2.jpg',
+    kind: 'Ngành hàng',
+  },
+  {
+    key: 'ind-lam-dep',
+    label: 'Phần mềm Spa, Salon & Làm đẹp',
+    sub: 'Lịch hẹn, thẻ liệu trình & tính hoa hồng',
+    path: '/nganh-hang#lam-dep',
+    thumb: '/sections/sec-3.jpg',
+    kind: 'Ngành hàng',
+  },
+  {
+    key: 'ind-luu-tru',
+    label: 'Phần mềm Khách sạn & Homestay',
+    sub: 'Sơ đồ phòng, quét CCCD & kết nối OTA',
+    path: '/nganh-hang#luu-tru',
+    thumb: '/sections/sec-7.jpg',
+    kind: 'Ngành hàng',
+  },
+  {
+    key: 'page-pricing',
+    label: 'Bảng phí dịch vụ KiotViet (Từ 8K/ngày)',
+    sub: 'So sánh gói Hỗ trợ, Chuyên nghiệp & Cao cấp',
+    path: '/phi-dich-vu',
+    thumb: '/sections/sec-4.jpg',
+    kind: 'Bảng giá',
+  },
+  {
+    key: 'page-warranty',
+    label: 'Bảo hành & Hỗ trợ kỹ thuật 24/24',
+    sub: 'Cài đặt từ xa & bảo hành thiết bị POS chính hãng',
+    path: '/bao-hanh',
+    thumb: '/sections/sec-5.jpg',
+    kind: 'Dịch vụ',
+  },
+  {
+    key: 'page-contact',
+    label: 'Liên hệ tư vấn & lắp đặt trực tiếp',
+    sub: 'Hotline/Zalo 0933.511.334 — hỗ trợ toàn quốc',
+    path: '/lien-he',
+    thumb: '/sections/sec-6.jpg',
+    kind: 'Liên hệ',
+  },
+  {
+    key: 'page-feed',
+    label: 'Bảng tin bàn giao & khách hàng thật',
+    sub: 'Hình ảnh triển khai thực tế từ DAKV88',
+    path: '/bang-tin',
+    thumb: '/community/share.jpg',
+    kind: 'Thực tế',
+  },
+]
+
+function toBoolFlag(val, fallback = true) {
+  if (val === undefined || val === null || val === '') return fallback
+  if (typeof val === 'boolean') return val
+  const s = String(val).trim().toLowerCase()
+  if (s === 'false' || s === '0' || s === 'no' || s === 'off') return false
+  if (s === 'true' || s === '1' || s === 'yes' || s === 'on') return true
+  return fallback
+}
+
+export function normalizeIdList(raw) {
+  let list = raw
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      list = JSON.parse(raw)
+    } catch {
+      list = raw.split(',').map((x) => x.trim())
+    }
+  } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    list = Object.values(raw)
+  }
+  if (!Array.isArray(list)) return []
+  const seen = new Set()
+  const clean = []
+  for (const item of list) {
+    const id = String(item || '').trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    clean.push(id)
+  }
+  return clean
+}
+
+export function normalizeSlugLabelMap(raw) {
+  let obj = raw
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      obj = JSON.parse(raw)
+    } catch {
+      obj = {}
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
+  const clean = {}
+  for (const [k, v] of Object.entries(obj)) {
+    const key = String(k || '').trim()
+    const val = String(v ?? '').trim()
+    if (!key || /[.$#[\]/]/.test(key) || !val) continue
+    clean[key] = val
+  }
+  return clean
+}
+
+export function normalizeSidebarFeaturedMode(val) {
+  const s = String(val || '').trim().toLowerCase()
+  if (s === 'auto' || s === 'manual' || s === 'hidden') return s
+  return 'global'
+}
+
+export function normalizeSidebarBlockMode(val) {
+  const s = String(val || '').trim().toLowerCase()
+  if (s === 'custom' || s === 'hidden') return s
+  return 'global'
+}
+
+export function normalizeBlogSidebarConfig(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const modeRaw = String(src.featuredMode || '').trim().toLowerCase()
+  const featuredMode = modeRaw === 'manual' ? 'manual' : 'auto'
+  const rawMax = Number(src.featuredMaxCount)
+  const featuredMaxCount =
+    Number.isFinite(rawMax) && rawMax >= 1 && rawMax <= 10 ? Math.round(rawMax) : 5
+  const rawShowMax = Number(src.showcaseMaxCount)
+  const showcaseMaxCount =
+    Number.isFinite(rawShowMax) && rawShowMax >= 2 && rawShowMax <= 10 ? Math.round(rawShowMax) : 5
+
+  return {
+    enabled: toBoolFlag(src.enabled, true),
+    showFeatured: toBoolFlag(src.showFeatured, true),
+    featuredTitle: String(src.featuredTitle || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.featuredTitle,
+    featuredMode,
+    featuredPostIds: normalizeIdList(src.featuredPostIds),
+    featuredMaxCount,
+    showShowcase: toBoolFlag(src.showShowcase, true),
+    showcaseTitle: String(src.showcaseTitle || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.showcaseTitle,
+    showcaseMaxCount,
+    showcaseCtaText:
+      String(src.showcaseCtaText || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.showcaseCtaText,
+    showcaseCtaSub:
+      String(src.showcaseCtaSub || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.showcaseCtaSub,
+    showCategories: toBoolFlag(src.showCategories, true),
+    categoriesTitle:
+      String(src.categoriesTitle || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.categoriesTitle,
+    categoriesMode:
+      String(src.categoriesMode || '').trim().toLowerCase() === 'manual' ? 'manual' : 'auto',
+    categorySlugs: normalizeIdList(src.categorySlugs),
+    categoryLabels: normalizeSlugLabelMap(src.categoryLabels),
+    showMiniToc: toBoolFlag(src.showMiniToc, true),
+    miniTocTitle: String(src.miniTocTitle || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.miniTocTitle,
+  }
+}
+
+export function normalizePostSidebarOverride(post = {}) {
+  const raw =
+    post?.Sidebar_Override && typeof post.Sidebar_Override === 'object' ? post.Sidebar_Override : {}
+
+  const layoutRaw = String(raw.layout || '').trim().toLowerCase()
+  const layout = layoutRaw === 'show' || layoutRaw === 'hide' ? layoutRaw : 'global'
+
+  const rawFeat = raw.featured && typeof raw.featured === 'object' ? raw.featured : {}
+  const legacyFeatMode = normalizeSidebarFeaturedMode(post?.Sidebar_Featured_Mode)
+  let featMode = normalizeSidebarBlockMode(rawFeat.mode)
+  let featSource = String(rawFeat.source || '').trim().toLowerCase() === 'manual' ? 'manual' : 'auto'
+  let featTitle = String(rawFeat.title || '').trim()
+  let featPostIds = normalizeIdList(rawFeat.postIds)
+  if (!rawFeat.mode && legacyFeatMode !== 'global') {
+    if (legacyFeatMode === 'hidden') {
+      featMode = 'hidden'
+    } else {
+      featMode = 'custom'
+      featSource = legacyFeatMode === 'manual' ? 'manual' : 'auto'
+      featTitle = featTitle || String(post?.Sidebar_Featured_Title || '').trim()
+      if (!featPostIds.length) featPostIds = normalizeIdList(post?.Sidebar_Featured_Ids)
+    }
+  }
+  const rawFeatMax = Number(rawFeat.maxCount)
+  const featMaxCount =
+    Number.isFinite(rawFeatMax) && rawFeatMax >= 1 && rawFeatMax <= 10 ? Math.round(rawFeatMax) : 0
+
+  const rawShow = raw.showcase && typeof raw.showcase === 'object' ? raw.showcase : {}
+  const showMode = normalizeSidebarBlockMode(rawShow.mode)
+  const showSource =
+    String(rawShow.source || '').trim().toLowerCase() === 'manual' ? 'manual' : 'auto'
+  const rawShowMax = Number(rawShow.maxCount)
+  const showMaxCount =
+    Number.isFinite(rawShowMax) && rawShowMax >= 2 && rawShowMax <= 10 ? Math.round(rawShowMax) : 0
+
+  const rawCat = raw.categories && typeof raw.categories === 'object' ? raw.categories : {}
+  const rawToc = raw.miniToc && typeof raw.miniToc === 'object' ? raw.miniToc : {}
+
+  return {
+    layout,
+    featured: {
+      mode: featMode,
+      title: featTitle,
+      source: featSource,
+      maxCount: featMaxCount,
+      postIds: featPostIds,
+    },
+    showcase: {
+      mode: showMode,
+      title: String(rawShow.title || '').trim(),
+      source: showSource,
+      maxCount: showMaxCount,
+      itemKeys: normalizeIdList(rawShow.itemKeys),
+      ctaText: String(rawShow.ctaText || '').trim(),
+      ctaSub: String(rawShow.ctaSub || '').trim(),
+    },
+    categories: {
+      mode: normalizeSidebarBlockMode(rawCat.mode),
+      title: String(rawCat.title || '').trim(),
+      source: String(rawCat.source || '').trim().toLowerCase() === 'manual' ? 'manual' : 'auto',
+      categorySlugs: normalizeIdList(rawCat.categorySlugs),
+      customLabels: normalizeSlugLabelMap(rawCat.customLabels),
+    },
+    miniToc: {
+      mode: normalizeSidebarBlockMode(rawToc.mode),
+      title: String(rawToc.title || '').trim(),
+    },
+  }
+}
+
+export function compactPostSidebarOverride(rawOverride = {}) {
+  const norm = normalizePostSidebarOverride({ Sidebar_Override: rawOverride })
+  const out = {}
+  if (norm.layout !== 'global') out.layout = norm.layout
+  if (norm.featured.mode !== 'global') {
+    out.featured =
+      norm.featured.mode === 'hidden'
+        ? { mode: 'hidden' }
+        : {
+            mode: 'custom',
+            ...(norm.featured.title ? { title: norm.featured.title } : {}),
+            source: norm.featured.source,
+            ...(norm.featured.maxCount ? { maxCount: norm.featured.maxCount } : {}),
+            ...(norm.featured.source === 'manual' && norm.featured.postIds.length
+              ? { postIds: norm.featured.postIds }
+              : {}),
+          }
+  }
+  if (norm.showcase.mode !== 'global') {
+    out.showcase =
+      norm.showcase.mode === 'hidden'
+        ? { mode: 'hidden' }
+        : {
+            mode: 'custom',
+            ...(norm.showcase.title ? { title: norm.showcase.title } : {}),
+            source: norm.showcase.source,
+            ...(norm.showcase.maxCount ? { maxCount: norm.showcase.maxCount } : {}),
+            ...(norm.showcase.source === 'manual' && norm.showcase.itemKeys.length
+              ? { itemKeys: norm.showcase.itemKeys }
+              : {}),
+            ...(norm.showcase.ctaText ? { ctaText: norm.showcase.ctaText } : {}),
+            ...(norm.showcase.ctaSub ? { ctaSub: norm.showcase.ctaSub } : {}),
+          }
+  }
+  if (norm.categories.mode !== 'global') {
+    const hasCustomCatLabels = Object.keys(norm.categories.customLabels).length > 0
+    out.categories =
+      norm.categories.mode === 'hidden'
+        ? { mode: 'hidden' }
+        : {
+            mode: 'custom',
+            ...(norm.categories.title ? { title: norm.categories.title } : {}),
+            ...(norm.categories.source === 'manual'
+              ? { source: 'manual', categorySlugs: norm.categories.categorySlugs }
+              : {}),
+            ...(hasCustomCatLabels ? { customLabels: norm.categories.customLabels } : {}),
+          }
+  }
+  if (norm.miniToc.mode !== 'global') {
+    out.miniToc =
+      norm.miniToc.mode === 'hidden'
+        ? { mode: 'hidden' }
+        : {
+            mode: 'custom',
+            ...(norm.miniToc.title ? { title: norm.miniToc.title } : {}),
+          }
+  }
+  return out
+}
+
 export const DEFAULT_SITE_CONTACT = {
   brandName: 'DAKV88',
   fullName: 'Nguyễn Võ Đình Anh',
@@ -100,6 +419,7 @@ export const DEFAULT_SITE_CONTACT = {
     'Liên hệ chính chủ Nguyễn Võ Đình Anh (DAKV88) – Chuyên viên KiotViet. Hotline/Zalo 0933.511.334, WASECO Tân Bình TP.HCM, hỗ trợ 24/24.',
   socialLinks: DEFAULT_SOCIAL_LINKS,
   communities: DEFAULT_COMMUNITIES,
+  blogSidebarConfig: DEFAULT_BLOG_SIDEBAR_CONFIG,
   updatedAt: 0,
 }
 
@@ -215,6 +535,7 @@ export function normalizeSiteContact(raw = {}) {
     ).trim(),
     socialLinks: normalizeSocialList(src.socialLinks),
     communities: normalizeCommunityList(src.communities),
+    blogSidebarConfig: normalizeBlogSidebarConfig(src.blogSidebarConfig),
     updatedAt: Number(src.updatedAt || 0) || 0,
   }
 }
