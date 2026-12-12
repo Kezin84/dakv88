@@ -76,6 +76,13 @@ export const DEFAULT_BLOG_SIDEBAR_CONFIG = {
   categoryLabels: {},
   showMiniToc: true,
   miniTocTitle: 'Trong bài viết này',
+  showStickyCta: true,
+  stickyCtaTitle: 'Trải nghiệm KiotViet miễn phí',
+  stickyCtaDesc: 'Chỉ từ 8K/ngày — Tặng Chữ ký số & Hóa đơn điện tử',
+  stickyCtaBtnText: 'Đăng ký dùng thử miễn phí',
+  stickyCtaBtnUrl: '',
+  stickyCtaSecondaryText: 'Liên hệ tư vấn 24/24',
+  stickyCtaSecondaryUrl: '/lien-he',
 }
 
 export const DEFAULT_SIDEBAR_SOLUTIONS = [
@@ -243,6 +250,22 @@ export function normalizeBlogSidebarConfig(raw = {}) {
     categoryLabels: normalizeSlugLabelMap(src.categoryLabels),
     showMiniToc: toBoolFlag(src.showMiniToc, true),
     miniTocTitle: String(src.miniTocTitle || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.miniTocTitle,
+    showStickyCta: toBoolFlag(src.showStickyCta, true),
+    stickyCtaTitle:
+      String(src.stickyCtaTitle || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.stickyCtaTitle,
+    stickyCtaDesc:
+      String(src.stickyCtaDesc || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.stickyCtaDesc,
+    stickyCtaBtnText:
+      String(src.stickyCtaBtnText || '').trim() || DEFAULT_BLOG_SIDEBAR_CONFIG.stickyCtaBtnText,
+    stickyCtaBtnUrl: String(src.stickyCtaBtnUrl || '').trim(),
+    stickyCtaSecondaryText:
+      src.stickyCtaSecondaryText !== undefined
+        ? String(src.stickyCtaSecondaryText || '').trim()
+        : DEFAULT_BLOG_SIDEBAR_CONFIG.stickyCtaSecondaryText,
+    stickyCtaSecondaryUrl:
+      src.stickyCtaSecondaryUrl !== undefined
+        ? String(src.stickyCtaSecondaryUrl || '').trim()
+        : DEFAULT_BLOG_SIDEBAR_CONFIG.stickyCtaSecondaryUrl,
   }
 }
 
@@ -283,6 +306,7 @@ export function normalizePostSidebarOverride(post = {}) {
 
   const rawCat = raw.categories && typeof raw.categories === 'object' ? raw.categories : {}
   const rawToc = raw.miniToc && typeof raw.miniToc === 'object' ? raw.miniToc : {}
+  const rawCta = raw.stickyCta && typeof raw.stickyCta === 'object' ? raw.stickyCta : {}
 
   return {
     layout,
@@ -312,6 +336,15 @@ export function normalizePostSidebarOverride(post = {}) {
     miniToc: {
       mode: normalizeSidebarBlockMode(rawToc.mode),
       title: String(rawToc.title || '').trim(),
+    },
+    stickyCta: {
+      mode: normalizeSidebarBlockMode(rawCta.mode),
+      title: String(rawCta.title || '').trim(),
+      desc: String(rawCta.desc || '').trim(),
+      btnText: String(rawCta.btnText || '').trim(),
+      btnUrl: String(rawCta.btnUrl || '').trim(),
+      secondaryText: String(rawCta.secondaryText || '').trim(),
+      secondaryUrl: String(rawCta.secondaryUrl || '').trim(),
     },
   }
 }
@@ -371,6 +404,20 @@ export function compactPostSidebarOverride(rawOverride = {}) {
         : {
             mode: 'custom',
             ...(norm.miniToc.title ? { title: norm.miniToc.title } : {}),
+          }
+  }
+  if (norm.stickyCta.mode !== 'global') {
+    out.stickyCta =
+      norm.stickyCta.mode === 'hidden'
+        ? { mode: 'hidden' }
+        : {
+            mode: 'custom',
+            ...(norm.stickyCta.title ? { title: norm.stickyCta.title } : {}),
+            ...(norm.stickyCta.desc ? { desc: norm.stickyCta.desc } : {}),
+            ...(norm.stickyCta.btnText ? { btnText: norm.stickyCta.btnText } : {}),
+            ...(norm.stickyCta.btnUrl ? { btnUrl: norm.stickyCta.btnUrl } : {}),
+            ...(norm.stickyCta.secondaryText ? { secondaryText: norm.stickyCta.secondaryText } : {}),
+            ...(norm.stickyCta.secondaryUrl ? { secondaryUrl: norm.stickyCta.secondaryUrl } : {}),
           }
   }
   return out

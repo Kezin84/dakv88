@@ -292,6 +292,7 @@ function clonePostOverride(): PostSidebarOverride {
       customLabels: { ...cur.categories.customLabels },
     },
     miniToc: { ...cur.miniToc },
+    stickyCta: { ...cur.stickyCta },
   }
 }
 
@@ -320,7 +321,10 @@ function setMasterLayout(val: string) {
   commitPostOverride(next)
 }
 
-function setBlockMode(blockKey: 'featured' | 'showcase' | 'categories' | 'miniToc', modeVal: SidebarBlockMode) {
+function setBlockMode(
+  blockKey: 'featured' | 'showcase' | 'categories' | 'miniToc' | 'stickyCta',
+  modeVal: SidebarBlockMode,
+) {
   const next = clonePostOverride()
   next[blockKey].mode = modeVal
   commitPostOverride(next)
@@ -347,6 +351,12 @@ function updateCategoriesBlock(patch: Partial<PostSidebarOverride['categories']>
 function updateMiniTocBlock(patch: Partial<PostSidebarOverride['miniToc']>) {
   const next = clonePostOverride()
   next.miniToc = { ...next.miniToc, ...patch }
+  commitPostOverride(next)
+}
+
+function updateStickyCtaBlock(patch: Partial<PostSidebarOverride['stickyCta']>) {
+  const next = clonePostOverride()
+  next.stickyCta = { ...next.stickyCta, ...patch }
   commitPostOverride(next)
 }
 
@@ -411,6 +421,18 @@ const miniTocRowSummary = computed(() => {
   if (t.mode === 'custom') return `Tùy chỉnh: "${t.title || globalConfig.value.miniTocTitle}"`
   return globalConfig.value.showMiniToc
     ? `Theo chung: "${globalConfig.value.miniTocTitle}"`
+    : 'Theo chung: Đang ẩn'
+})
+
+const stickyCtaRowSummary = computed(() => {
+  const c = postOv.value.stickyCta
+  if (c.mode === 'hidden') return 'Đang ẩn riêng ở bài này'
+  if (c.mode === 'custom') {
+    const btn = c.btnText || globalConfig.value.stickyCtaBtnText
+    return `Tùy chỉnh: "${btn}"${c.btnUrl ? ` → ${c.btnUrl}` : ''}`
+  }
+  return globalConfig.value.showStickyCta
+    ? `Theo chung: "${globalConfig.value.stickyCtaBtnText}"`
     : 'Theo chung: Đang ẩn'
 })
 
@@ -574,7 +596,8 @@ const postPreviewHasAnyWidget = computed(() =>
       (effectivePostSidebar.value.featured.visible ||
         effectivePostSidebar.value.showcase.visible ||
         (effectivePostSidebar.value.categories.visible && postPreviewBlogCategories.value.length > 0) ||
-        postPreviewShowMiniToc.value),
+        postPreviewShowMiniToc.value ||
+        effectivePostSidebar.value.stickyCta.visible),
   ),
 )
 </script>
@@ -816,6 +839,45 @@ const postPreviewHasAnyWidget = computed(() =>
             </div>
           </div>
         </div>
+
+        <!-- 5. STICKY CONVERSION CTA CARD -->
+        <div class="sb-sec">
+          <div class="sb-sec-head">
+            <h4>5. Thẻ CTA chuyển đổi bám cuộn (dưới Mục lục mini)</h4>
+            <label class="sb-inline-toggle">
+              <input v-model="draft.showStickyCta" type="checkbox" />
+              <span>{{ draft.showStickyCta ? 'Hiện' : 'Ẩn' }}</span>
+            </label>
+          </div>
+          <div v-if="draft.showStickyCta" class="sb-sec-body">
+            <div class="sb-two-col">
+              <div class="sb-field">
+                <label>Tiêu đề thẻ CTA</label>
+                <input v-model="draft.stickyCtaTitle" type="text" placeholder="Trải nghiệm KiotViet miễn phí" />
+              </div>
+              <div class="sb-field">
+                <label>Mô tả ngắn / Ưu đãi</label>
+                <input v-model="draft.stickyCtaDesc" type="text" placeholder="Chỉ từ 8K/ngày — Tặng Chữ ký số & HĐĐT" />
+              </div>
+              <div class="sb-field">
+                <label>Chữ trên nút CTA chính</label>
+                <input v-model="draft.stickyCtaBtnText" type="text" placeholder="Đăng ký dùng thử miễn phí" />
+              </div>
+              <div class="sb-field">
+                <label>Link nút CTA chính (trống = link dùng thử)</label>
+                <input v-model="draft.stickyCtaBtnUrl" type="text" placeholder="https://... hoặc /phi-dich-vu" />
+              </div>
+              <div class="sb-field" style="margin-bottom: 0">
+                <label>Chữ nút phụ (tùy chọn, trống = ẩn)</label>
+                <input v-model="draft.stickyCtaSecondaryText" type="text" placeholder="Liên hệ tư vấn 24/24" />
+              </div>
+              <div class="sb-field" style="margin-bottom: 0">
+                <label>Link nút phụ</label>
+                <input v-model="draft.stickyCtaSecondaryUrl" type="text" placeholder="/lien-he hoặc tel:0933511334" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- LIVE PREVIEW (GLOBAL) -->
@@ -870,6 +932,15 @@ const postPreviewHasAnyWidget = computed(() =>
           </div>
           <div class="sb-pv-bar"><i style="width: 28%"></i></div>
           <div class="sb-pv-toc-sample">1. Tổng quan KiotViet · 2. Bảng giá · 3. Câu hỏi thường gặp</div>
+        </div>
+
+        <div v-if="draft.showStickyCta" class="sb-pv-card is-sticky-cta">
+          <div class="sb-pv-scta-title">{{ draft.stickyCtaTitle || 'Trải nghiệm KiotViet miễn phí' }}</div>
+          <p v-if="draft.stickyCtaDesc" class="sb-pv-scta-desc">{{ draft.stickyCtaDesc }}</p>
+          <div class="sb-pv-cta">{{ draft.stickyCtaBtnText || 'Đăng ký dùng thử miễn phí' }} →</div>
+          <div v-if="draft.stickyCtaSecondaryText" class="sb-pv-cta-sec">
+            {{ draft.stickyCtaSecondaryText }}
+          </div>
         </div>
       </aside>
     </div>
@@ -1286,6 +1357,80 @@ const postPreviewHasAnyWidget = computed(() =>
               </p>
             </div>
           </div>
+
+          <!-- BLOCK 5: STICKY CONVERSION CTA CARD -->
+          <div class="sb-row-card" :class="`is-${postOv.stickyCta.mode}`">
+            <div class="sb-row-head">
+              <div class="sb-row-info">
+                <strong>5. Thẻ CTA chuyển đổi bám cuộn</strong>
+                <span>{{ stickyCtaRowSummary }}</span>
+              </div>
+              <div class="sb-seg" role="group" aria-label="Chế độ Thẻ CTA bám cuộn">
+                <button type="button" :class="{ active: postOv.stickyCta.mode === 'global' }" @click="setBlockMode('stickyCta', 'global')">Theo chung</button>
+                <button type="button" :class="{ active: postOv.stickyCta.mode === 'custom' }" @click="setBlockMode('stickyCta', 'custom')">Tùy chỉnh</button>
+                <button type="button" :class="{ active: postOv.stickyCta.mode === 'hidden', 'is-hide': postOv.stickyCta.mode === 'hidden' }" @click="setBlockMode('stickyCta', 'hidden')">Ẩn</button>
+              </div>
+            </div>
+
+            <div v-if="postOv.stickyCta.mode === 'custom'" class="sb-row-body">
+              <div class="sb-two-col">
+                <div class="sb-field">
+                  <label>Tiêu đề thẻ CTA riêng (trống = lấy chung)</label>
+                  <input
+                    type="text"
+                    :value="postOv.stickyCta.title"
+                    :placeholder="globalConfig.stickyCtaTitle"
+                    @input="updateStickyCtaBlock({ title: ($event.target as HTMLInputElement).value })"
+                  />
+                </div>
+                <div class="sb-field">
+                  <label>Mô tả ngắn / Ưu đãi riêng (trống = lấy chung)</label>
+                  <input
+                    type="text"
+                    :value="postOv.stickyCta.desc"
+                    :placeholder="globalConfig.stickyCtaDesc"
+                    @input="updateStickyCtaBlock({ desc: ($event.target as HTMLInputElement).value })"
+                  />
+                </div>
+                <div class="sb-field">
+                  <label>Chữ nút CTA chính (trống = lấy chung)</label>
+                  <input
+                    type="text"
+                    :value="postOv.stickyCta.btnText"
+                    :placeholder="globalConfig.stickyCtaBtnText"
+                    @input="updateStickyCtaBlock({ btnText: ($event.target as HTMLInputElement).value })"
+                  />
+                </div>
+                <div class="sb-field">
+                  <label>Link nút CTA chính (trống = lấy chung)</label>
+                  <input
+                    type="text"
+                    :value="postOv.stickyCta.btnUrl"
+                    :placeholder="globalConfig.stickyCtaBtnUrl || 'Mặc định: link dùng thử KiotViet'"
+                    @input="updateStickyCtaBlock({ btnUrl: ($event.target as HTMLInputElement).value })"
+                  />
+                </div>
+                <div class="sb-field" style="margin-bottom: 0">
+                  <label>Chữ nút phụ riêng (trống = lấy chung)</label>
+                  <input
+                    type="text"
+                    :value="postOv.stickyCta.secondaryText"
+                    :placeholder="globalConfig.stickyCtaSecondaryText || 'VD: Gọi tư vấn 24/24'"
+                    @input="updateStickyCtaBlock({ secondaryText: ($event.target as HTMLInputElement).value })"
+                  />
+                </div>
+                <div class="sb-field" style="margin-bottom: 0">
+                  <label>Link nút phụ riêng</label>
+                  <input
+                    type="text"
+                    :value="postOv.stickyCta.secondaryUrl"
+                    :placeholder="globalConfig.stickyCtaSecondaryUrl || '/lien-he'"
+                    @input="updateStickyCtaBlock({ secondaryUrl: ($event.target as HTMLInputElement).value })"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
         </template>
       </div>
 
@@ -1379,6 +1524,17 @@ const postPreviewHasAnyWidget = computed(() =>
             <p v-if="postPreviewTocItems.length > 6" class="sb-pv-note">
               + {{ postPreviewTocItems.length - 6 }} mục lục nữa (cuộn gọn trong hộp)
             </p>
+          </div>
+
+          <div v-if="effectivePostSidebar.stickyCta.visible" class="sb-pv-card is-sticky-cta">
+            <div class="sb-pv-scta-title">{{ effectivePostSidebar.stickyCta.title }}</div>
+            <p v-if="effectivePostSidebar.stickyCta.desc" class="sb-pv-scta-desc">
+              {{ effectivePostSidebar.stickyCta.desc }}
+            </p>
+            <div class="sb-pv-cta">{{ effectivePostSidebar.stickyCta.btnText }} →</div>
+            <div v-if="effectivePostSidebar.stickyCta.secondaryText" class="sb-pv-cta-sec">
+              {{ effectivePostSidebar.stickyCta.secondaryText }}
+            </div>
           </div>
         </div>
       </aside>
@@ -2062,6 +2218,37 @@ const postPreviewHasAnyWidget = computed(() =>
 
 .sb-pv-card.is-accent {
   border-left: 3px solid var(--kv-blue, #0050b3);
+}
+
+.sb-pv-card.is-sticky-cta {
+  background: linear-gradient(155deg, #f0f7ff 0%, #ffffff 100%);
+  border-color: #bfdbfe;
+}
+
+.sb-pv-scta-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+
+.sb-pv-scta-desc {
+  margin: 0 0 9px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.sb-pv-cta-sec {
+  margin-top: 6px;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #93c5fd;
+  background: #fff;
+  color: var(--kv-blue, #0050b3);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .sb-pv-title {

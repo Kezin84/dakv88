@@ -573,12 +573,26 @@ export function resolveEffectiveBlogSidebar(currentPost, allPosts = [], sidebarC
     mode: tocOv.mode,
   }
 
+  const ctaOv = ov.stickyCta
+  const stickyCta = {
+    visible:
+      enabled && (ctaOv.mode === 'hidden' ? false : ctaOv.mode === 'custom' ? true : cfg.showStickyCta),
+    title: (ctaOv.mode === 'custom' && ctaOv.title) || cfg.stickyCtaTitle,
+    desc: (ctaOv.mode === 'custom' && ctaOv.desc) || cfg.stickyCtaDesc,
+    btnText: (ctaOv.mode === 'custom' && ctaOv.btnText) || cfg.stickyCtaBtnText,
+    btnUrl: (ctaOv.mode === 'custom' && ctaOv.btnUrl) || cfg.stickyCtaBtnUrl,
+    secondaryText: (ctaOv.mode === 'custom' && ctaOv.secondaryText) || cfg.stickyCtaSecondaryText,
+    secondaryUrl: (ctaOv.mode === 'custom' && ctaOv.secondaryUrl) || cfg.stickyCtaSecondaryUrl,
+    mode: ctaOv.mode,
+  }
+
   const overriddenCount =
     (ov.layout !== 'global' ? 1 : 0) +
     (ov.featured.mode !== 'global' ? 1 : 0) +
     (ov.showcase.mode !== 'global' ? 1 : 0) +
     (ov.categories.mode !== 'global' ? 1 : 0) +
-    (ov.miniToc.mode !== 'global' ? 1 : 0)
+    (ov.miniToc.mode !== 'global' ? 1 : 0) +
+    (ov.stickyCta.mode !== 'global' ? 1 : 0)
 
   return {
     enabled,
@@ -587,6 +601,7 @@ export function resolveEffectiveBlogSidebar(currentPost, allPosts = [], sidebarC
     showcase,
     categories,
     miniToc,
+    stickyCta,
     overriddenCount,
   }
 }

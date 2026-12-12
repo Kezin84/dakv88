@@ -50,6 +50,16 @@ export interface EffectiveBlogSidebar {
     title: string
     mode: SidebarBlockMode
   }
+  stickyCta: {
+    visible: boolean
+    title: string
+    desc: string
+    btnText: string
+    btnUrl: string
+    secondaryText: string
+    secondaryUrl: string
+    mode: SidebarBlockMode
+  }
   overriddenCount: number
 }
 

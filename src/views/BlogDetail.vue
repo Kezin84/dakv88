@@ -88,6 +88,30 @@ const showMiniTocWidget = computed(() =>
   ),
 )
 
+const showStickyCtaCard = computed(() =>
+  Boolean(effectiveSidebar.value.enabled && effectiveSidebar.value.stickyCta.visible),
+)
+
+const stickyPrimaryUrl = computed(
+  () => effectiveSidebar.value.stickyCta.btnUrl || siteContact.value.trialLink || '/lien-he',
+)
+const isStickyPrimaryInternal = computed(() => stickyPrimaryUrl.value.startsWith('/'))
+
+const stickySecondaryUrl = computed(
+  () => effectiveSidebar.value.stickyCta.secondaryUrl || `tel:${siteContact.value.phoneRaw}`,
+)
+const isStickySecondaryInternal = computed(() => stickySecondaryUrl.value.startsWith('/'))
+
+const stickyFallbackBlock = computed<'default' | 'showcase' | 'featured' | 'categories'>(() => {
+  if (showMiniTocWidget.value || showStickyCtaCard.value) return 'default'
+  if (effectiveSidebar.value.showcase.visible) return 'showcase'
+  if (sidebarFeatured.value.visible) return 'featured'
+  if (effectiveSidebar.value.categories.visible && sidebarBlogCategories.value.length > 0) {
+    return 'categories'
+  }
+  return 'default'
+})
+
 const hasSidebar = computed(() =>
   Boolean(
     post.value &&
@@ -95,7 +119,8 @@ const hasSidebar = computed(() =>
       (sidebarFeatured.value.visible ||
         effectiveSidebar.value.showcase.visible ||
         (effectiveSidebar.value.categories.visible && sidebarBlogCategories.value.length > 0) ||
-        showMiniTocWidget.value),
+        showMiniTocWidget.value ||
+        showStickyCtaCard.value),
   ),
 )
 
@@ -434,10 +459,10 @@ onBeforeUnmount(() => {
         </section>
       </article>
 
-      <!-- RIGHT SIDEBAR (FEATURED POSTS + KIOTVIET SOLUTIONS CTA + SILO CATEGORIES + STICKY MINI TOC) -->
+      <!-- RIGHT SIDEBAR (FEATURED POSTS + KIOTVIET SOLUTIONS CTA + SILO CATEGORIES + STICKY MINI TOC + STICKY CTA) -->
       <aside v-if="hasSidebar" class="blog-right-sidebar" aria-label="Bài viết nổi bật và giải pháp KiotViet">
-        <!-- 1. FEATURED POSTS -->
-        <section v-if="sidebarFeatured.visible" class="brs-card">
+        <!-- 1. FEATURED POSTS (scrolling layer unless promoted to sticky fallback) -->
+        <section v-if="sidebarFeatured.visible && stickyFallbackBlock !== 'featured'" class="brs-card">
           <h2 class="brs-heading">{{ sidebarFeatured.title }}</h2>
           <ul class="brs-featured-list">
             <li v-for="(fp, idx) in sidebarFeatured.items" :key="'brs-f-' + (fp.ID || fp.Slug)">
@@ -460,8 +485,8 @@ onBeforeUnmount(() => {
           </ul>
         </section>
 
-        <!-- 2. KIOTVIET SOLUTIONS + TRIAL CTA (above Mini TOC when Mini TOC is shown) -->
-        <section v-if="effectiveSidebar.showcase.visible && showMiniTocWidget" class="brs-card">
+        <!-- 2. KIOTVIET SOLUTIONS + TRIAL CTA (scrolling layer unless promoted to sticky fallback) -->
+        <section v-if="effectiveSidebar.showcase.visible && stickyFallbackBlock !== 'showcase'" class="brs-card">
           <h2 class="brs-heading">{{ effectiveSidebar.showcase.title }}</h2>
           <ul v-if="sidebarSolutions.length" class="brs-solution-list">
             <li v-for="item in sidebarSolutions" :key="'brs-sh-' + item.key">
@@ -495,9 +520,9 @@ onBeforeUnmount(() => {
           </p>
         </section>
 
-        <!-- 3. BLOG CATEGORIES (SILO) -->
+        <!-- 3. BLOG CATEGORIES (SILO) (scrolling layer unless promoted to sticky fallback) -->
         <section
-          v-if="effectiveSidebar.categories.visible && sidebarBlogCategories.length"
+          v-if="effectiveSidebar.categories.visible && sidebarBlogCategories.length && stickyFallbackBlock !== 'categories'"
           class="brs-card"
         >
           <h2 class="brs-heading">{{ effectiveSidebar.categories.title }}</h2>
@@ -515,45 +540,92 @@ onBeforeUnmount(() => {
           </ul>
         </section>
 
-        <!-- 4. STICKY UNIT: MINI TOC (SCROLLSPY) OR FALLBACK SOLUTIONS CTA -->
+        <!-- 4. STICKY UNIT: MINI TOC + CUSTOM STICKY CTA CARD (OR AUTO-FALLBACK SO SIDEBAR NEVER GOES EMPTY) -->
         <div class="brs-sticky-group">
-          <nav
-            v-if="showMiniTocWidget"
-            class="brs-card brs-mini-toc"
-            :aria-label="effectiveSidebar.miniToc.title"
-          >
-            <div class="brs-mtoc-head">
-              <h2 class="brs-heading is-compact">{{ effectiveSidebar.miniToc.title }}</h2>
-              <span class="brs-progress-pill">{{ readProgress }}%</span>
-            </div>
-            <div class="brs-progress-track" aria-hidden="true">
-              <div class="brs-progress-fill" :style="{ width: `${readProgress}%` }"></div>
-            </div>
-            <ol class="brs-mtoc-list">
-              <li
-                v-for="item in rendered.tocItems"
-                :key="'brs-t-' + item.id"
-                :class="[`lvl-${item.level}`, { active: activeTocId === item.id }]"
-              >
-                <a :href="`#${item.id}`" @click.prevent="scrollToHeading(item.id)">
-                  <span class="brs-mtoc-num">{{ item.number }}.</span>
-                  <span>{{ item.text }}</span>
-                </a>
-              </li>
-            </ol>
-            <a
-              v-if="effectiveSidebar.showcase.visible"
-              :href="siteContact.trialLink"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="brs-mini-cta-btn"
+          <template v-if="stickyFallbackBlock === 'default'">
+            <nav
+              v-if="showMiniTocWidget"
+              class="brs-card brs-mini-toc"
+              :aria-label="effectiveSidebar.miniToc.title"
             >
-              <i class="fas fa-gift"></i>
-              <span>{{ effectiveSidebar.showcase.ctaText }}</span>
-            </a>
-          </nav>
+              <div class="brs-mtoc-head">
+                <h2 class="brs-heading is-compact">{{ effectiveSidebar.miniToc.title }}</h2>
+                <span class="brs-progress-pill">{{ readProgress }}%</span>
+              </div>
+              <div class="brs-progress-track" aria-hidden="true">
+                <div class="brs-progress-fill" :style="{ width: `${readProgress}%` }"></div>
+              </div>
+              <ol class="brs-mtoc-list">
+                <li
+                  v-for="item in rendered.tocItems"
+                  :key="'brs-t-' + item.id"
+                  :class="[`lvl-${item.level}`, { active: activeTocId === item.id }]"
+                >
+                  <a :href="`#${item.id}`" @click.prevent="scrollToHeading(item.id)">
+                    <span class="brs-mtoc-num">{{ item.number }}.</span>
+                    <span>{{ item.text }}</span>
+                  </a>
+                </li>
+              </ol>
+            </nav>
 
-          <section v-else-if="effectiveSidebar.showcase.visible" class="brs-card">
+            <!-- 5. CUSTOMIZABLE STICKY CONVERSION CTA CARD -->
+            <section v-if="showStickyCtaCard" class="brs-card brs-sticky-cta-card">
+              <div class="brs-scta-badge">
+                <i class="fas fa-bolt"></i>
+                <span>{{ siteContact.brandName }} · Hỗ trợ 24/24</span>
+              </div>
+              <h3 class="brs-scta-title">{{ effectiveSidebar.stickyCta.title }}</h3>
+              <p v-if="effectiveSidebar.stickyCta.desc" class="brs-scta-desc">
+                {{ effectiveSidebar.stickyCta.desc }}
+              </p>
+              <div class="brs-scta-actions">
+                <RouterLink
+                  v-if="isStickyPrimaryInternal"
+                  :to="stickyPrimaryUrl"
+                  class="brs-cta-btn"
+                >
+                  <i class="fas fa-gift"></i>
+                  <span>{{ effectiveSidebar.stickyCta.btnText }}</span>
+                  <i class="fas fa-arrow-right"></i>
+                </RouterLink>
+                <a
+                  v-else
+                  :href="stickyPrimaryUrl"
+                  :target="/^https?:\/\//i.test(stickyPrimaryUrl) ? '_blank' : undefined"
+                  :rel="/^https?:\/\//i.test(stickyPrimaryUrl) ? 'noopener noreferrer' : undefined"
+                  class="brs-cta-btn"
+                >
+                  <i class="fas fa-gift"></i>
+                  <span>{{ effectiveSidebar.stickyCta.btnText }}</span>
+                  <i class="fas fa-arrow-right"></i>
+                </a>
+
+                <template v-if="effectiveSidebar.stickyCta.secondaryText">
+                  <RouterLink
+                    v-if="isStickySecondaryInternal"
+                    :to="stickySecondaryUrl"
+                    class="brs-scta-sec-btn"
+                  >
+                    <i class="fas fa-headset"></i>
+                    <span>{{ effectiveSidebar.stickyCta.secondaryText }}</span>
+                  </RouterLink>
+                  <a
+                    v-else
+                    :href="stickySecondaryUrl"
+                    :target="/^https?:\/\//i.test(stickySecondaryUrl) ? '_blank' : undefined"
+                    :rel="/^https?:\/\//i.test(stickySecondaryUrl) ? 'noopener noreferrer' : undefined"
+                    class="brs-scta-sec-btn"
+                  >
+                    <i class="fas fa-phone-alt"></i>
+                    <span>{{ effectiveSidebar.stickyCta.secondaryText }}</span>
+                  </a>
+                </template>
+              </div>
+            </section>
+          </template>
+
+          <section v-else-if="stickyFallbackBlock === 'showcase'" class="brs-card">
             <h2 class="brs-heading">{{ effectiveSidebar.showcase.title }}</h2>
             <ul v-if="sidebarSolutions.length" class="brs-solution-list">
               <li v-for="item in sidebarSolutions" :key="'brs-shs-' + item.key">
@@ -585,6 +657,45 @@ onBeforeUnmount(() => {
             <p v-if="effectiveSidebar.showcase.ctaSub" class="brs-cta-sub">
               {{ effectiveSidebar.showcase.ctaSub }}
             </p>
+          </section>
+
+          <section v-else-if="stickyFallbackBlock === 'featured'" class="brs-card">
+            <h2 class="brs-heading">{{ sidebarFeatured.title }}</h2>
+            <ul class="brs-featured-list">
+              <li v-for="(fp, idx) in sidebarFeatured.items" :key="'brs-fs-' + (fp.ID || fp.Slug)">
+                <RouterLink :to="`/blog/${fp.Slug}`" class="brs-featured-link">
+                  <div class="brs-featured-thumb">
+                    <img
+                      v-if="fp.Featured_Image"
+                      :src="fp.Featured_Image"
+                      :alt="fp.Featured_Alt || fp.Title"
+                      loading="lazy"
+                    />
+                    <span v-else>{{ String(idx + 1).padStart(2, '0') }}</span>
+                  </div>
+                  <div class="brs-featured-meta">
+                    <span class="brs-featured-title">{{ fp.Title }}</span>
+                    <span v-if="fp.Category_Name" class="brs-featured-cat">{{ fp.Category_Name }}</span>
+                  </div>
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+
+          <section v-else-if="stickyFallbackBlock === 'categories'" class="brs-card">
+            <h2 class="brs-heading">{{ effectiveSidebar.categories.title }}</h2>
+            <ul class="brs-cat-list">
+              <li v-for="cat in sidebarBlogCategories" :key="'brs-cs-' + cat.Slug">
+                <RouterLink
+                  :to="`/blog/danh-muc/${encodeURIComponent(cat.Slug)}`"
+                  class="brs-cat-link"
+                  :class="{ active: post.Category_Slug === cat.Slug }"
+                >
+                  <span>{{ cat.Name }}</span>
+                  <span class="brs-cat-count">{{ cat.count }}</span>
+                </RouterLink>
+              </li>
+            </ul>
           </section>
         </div>
       </aside>
@@ -625,11 +736,12 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 28px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .article-shell {
   min-width: 0;
+  align-self: start;
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 20px;
@@ -663,10 +775,10 @@ onBeforeUnmount(() => {
 
 .brs-sticky-group {
   position: sticky;
-  top: 86px;
+  top: 84px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .brs-card {
@@ -956,7 +1068,8 @@ onBeforeUnmount(() => {
   list-style: none;
   margin: 0;
   padding: 0 6px 0 0;
-  max-height: 290px;
+  max-height: min(260px, calc(100vh - 380px));
+  min-height: 96px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1034,25 +1147,66 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.brs-mini-cta-btn {
+.brs-sticky-cta-card {
+  background: linear-gradient(160deg, #eff6ff 0%, #ffffff 62%, #ecfdf5 100%);
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 8px 22px rgba(0, 80, 179, 0.08);
+}
+
+.brs-scta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--kv-blue, #0050b3);
+  background: #dbeafe;
+  padding: 3px 9px;
+  border-radius: 999px;
+  margin-bottom: 9px;
+}
+
+.brs-scta-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #0f172a;
+}
+
+.brs-scta-desc {
+  margin: 0 0 13px;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #475569;
+}
+
+.brs-scta-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brs-scta-sec-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  margin-top: 12px;
+  width: 100%;
   padding: 9px 12px;
-  border-radius: 10px;
-  border: 1.5px solid #00a65a;
-  color: #008d4c;
-  font-size: 0.82rem;
-  font-weight: 800;
+  border-radius: 999px;
+  border: 1.5px solid #93c5fd;
+  background: #fff;
+  color: var(--kv-blue, #0050b3);
+  font-size: 0.83rem;
+  font-weight: 700;
   text-decoration: none;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.brs-mini-cta-btn:hover {
-  background: #00a65a;
-  color: #fff;
+.brs-scta-sec-btn:hover {
+  background: #eff6ff;
+  border-color: var(--kv-blue, #0050b3);
 }
 
 .breadcrumb {

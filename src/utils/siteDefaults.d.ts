@@ -50,6 +50,13 @@ export interface BlogSidebarConfig {
   categoryLabels: Record<string, string>
   showMiniToc: boolean
   miniTocTitle: string
+  showStickyCta: boolean
+  stickyCtaTitle: string
+  stickyCtaDesc: string
+  stickyCtaBtnText: string
+  stickyCtaBtnUrl: string
+  stickyCtaSecondaryText: string
+  stickyCtaSecondaryUrl: string
 }
 
 export interface PostSidebarOverride {
@@ -80,6 +87,15 @@ export interface PostSidebarOverride {
   miniToc: {
     mode: SidebarBlockMode
     title: string
+  }
+  stickyCta: {
+    mode: SidebarBlockMode
+    title: string
+    desc: string
+    btnText: string
+    btnUrl: string
+    secondaryText: string
+    secondaryUrl: string
   }
 }
 
